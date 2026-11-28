@@ -2,6 +2,8 @@ Languages: [English](./README.md) | [中文](./README_CH.md)
 
 # Permissionless Ethena Interface by cp0x
 
+Live at [ethena.cp0x.com](https://ethena.cp0x.com/), part of [Permissionless Interfaces by cp0x](https://pi.cp0x.com).
+
 An open-source, permissionless interface for the Ethena protocol designed to be fully permissionless and enable direct, unrestricted interaction with smart contracts.
 
 ## Application Links
