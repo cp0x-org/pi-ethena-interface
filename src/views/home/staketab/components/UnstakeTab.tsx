@@ -148,6 +148,7 @@ const UnstakeTab = ({ balances }: Props) => {
       role={isStatusError ? 'alert' : 'status'}
       variant="body2"
       color="text.secondary"
+      sx={{ color: isStatusError ? 'error.main' : 'text.secondary', overflowWrap: 'anywhere' }}
     >
       {statusMessage ?? ''}
     </Typography>
@@ -194,48 +195,31 @@ const UnstakeTab = ({ balances }: Props) => {
   );
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, padding: 0 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <Box
         sx={{
           display: 'flex',
           flexDirection: 'column',
-          gap: 1,
-          padding: '20px',
-          bgcolor: theme.palette.background.default,
-          borderBottomLeftRadius: '12px',
-          borderBottomRightRadius: '12px'
+          gap: 1.5
         }}
       >
-        <Box
-          sx={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            width: '100%',
-            height: '80px',
-            alignItems: 'center',
-            marginBottom: '20px',
-            marginTop: '15px'
-          }}
-        >
-          <Box
-            sx={{
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              height: '100%',
-              width: '100%'
-            }}
-          >
-            <Typography variant="body2" color="text.main" fontWeight="bold">
+        <Box sx={{ minWidth: 0 }}>
+          <Box sx={{ display: 'grid', gap: 0.5 }}>
+            <Typography
+              variant="body2"
+              color="text.main"
+              fontWeight="bold"
+              sx={{ typography: 'h3', color: theme.palette.text.primary, minWidth: 0, overflowWrap: 'anywhere' }}
+            >
               {intl.formatMessage({ id: 'app.unstake.heading', defaultMessage: 'Unstake' })}
             </Typography>
-            <Typography variant="body2">
+            <Typography variant="body2" sx={{ typography: 'overline', color: 'text.secondary', overflowWrap: 'anywhere' }}>
               {intl.formatMessage({ id: 'app.unstake.cooldownShares', defaultMessage: 'Cooldown shares:' })}
             </Typography>
           </Box>
-          <Box sx={{ paddingRight: '20px', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center' }} />
+          <Box sx={{ display: 'none' }} />
         </Box>
-        <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
           <CustomInput
             autoFocus
             type="text"
@@ -252,7 +236,7 @@ const UnstakeTab = ({ balances }: Props) => {
               'aria-describedby': amountDescribedBy,
               'aria-invalid': isAmountExceedsBalance || undefined
             }}
-            sx={{ flex: 1 }}
+            sx={{ flex: '1 1 15rem' }}
           />
           <Box component="span" id="unstake-token-label" sx={visuallyHidden}>
             {intl.formatMessage({ id: 'app.unstake.tokenLabel', defaultMessage: 'Token to unstake' })}
@@ -264,6 +248,7 @@ const UnstakeTab = ({ balances }: Props) => {
             value={unstakeTokenAddress}
             onChange={handleChangeUnstakeToken}
             variant="outlined"
+            sx={{ flex: '1 1 7rem' }}
           >
             <MenuItem value={tokenOptions.SENA}>sENA</MenuItem>
             <MenuItem value={tokenOptions.SUSDE}>sUSDe</MenuItem>
@@ -274,14 +259,16 @@ const UnstakeTab = ({ balances }: Props) => {
             id="unstake-receive"
             sx={{
               display: 'flex',
+              flexWrap: 'wrap',
               justifyContent: 'space-between',
-              marginTop: '8px'
+              columnGap: 1,
+              overflowWrap: 'anywhere'
             }}
           >
             <Typography variant="body2" color="text.secondary">
               {intl.formatMessage({ id: 'app.unstake.youReceive', defaultMessage: 'You receive (USDe)' })}
             </Typography>
-            <Typography variant="body2" color="text.main">
+            <Typography variant="body2" color="text.main" sx={{ color: 'text.primary', fontVariantNumeric: 'tabular-nums' }}>
               {internalAmountDisplay} USDe
             </Typography>
           </Box>
@@ -293,11 +280,7 @@ const UnstakeTab = ({ balances }: Props) => {
             { id: 'app.common.presetAmount', defaultMessage: 'Preset {symbol} amount' },
             { symbol: tokenLabel }
           )}
-          sx={{
-            display: 'flex',
-            gap: 1,
-            mb: 2
-          }}
+          sx={{ display: 'flex', gap: 1 }}
         >
           <Button
             variant="outlined"
@@ -308,11 +291,7 @@ const UnstakeTab = ({ balances }: Props) => {
               { id: 'app.common.percentOfBalance', defaultMessage: '{percent}% of available {symbol} balance' },
               { percent: 25, symbol: tokenLabel }
             )}
-            sx={{
-              flex: 1,
-              bgcolor: activePercentage === 25 ? theme.palette.secondary.main : 'transparent',
-              color: activePercentage === 25 ? theme.palette.background.paper : 'inherit'
-            }}
+            sx={{ flex: 1, minWidth: 0, px: 1, overflowWrap: 'anywhere' }}
           >
             25%
           </Button>
@@ -325,11 +304,7 @@ const UnstakeTab = ({ balances }: Props) => {
               { id: 'app.common.percentOfBalance', defaultMessage: '{percent}% of available {symbol} balance' },
               { percent: 50, symbol: tokenLabel }
             )}
-            sx={{
-              flex: 1,
-              bgcolor: activePercentage === 50 ? theme.palette.secondary.main : 'transparent',
-              color: activePercentage === 50 ? theme.palette.background.paper : 'inherit'
-            }}
+            sx={{ flex: 1, minWidth: 0, px: 1, overflowWrap: 'anywhere' }}
           >
             50%
           </Button>
@@ -342,11 +317,7 @@ const UnstakeTab = ({ balances }: Props) => {
               { id: 'app.common.percentOfBalance', defaultMessage: '{percent}% of available {symbol} balance' },
               { percent: 75, symbol: tokenLabel }
             )}
-            sx={{
-              flex: 1,
-              bgcolor: activePercentage === 75 ? theme.palette.secondary.main : 'transparent',
-              color: activePercentage === 75 ? theme.palette.background.paper : 'inherit'
-            }}
+            sx={{ flex: 1, minWidth: 0, px: 1, overflowWrap: 'anywhere' }}
           >
             75%
           </Button>
@@ -359,11 +330,7 @@ const UnstakeTab = ({ balances }: Props) => {
               { id: 'app.common.maxOfBalance', defaultMessage: 'Max available {symbol} balance' },
               { symbol: tokenLabel }
             )}
-            sx={{
-              flex: 1,
-              bgcolor: activePercentage === 100 ? theme.palette.secondary.main : 'transparent',
-              color: activePercentage === 100 ? theme.palette.background.paper : 'inherit'
-            }}
+            sx={{ flex: 1, minWidth: 0, px: 1, overflowWrap: 'anywhere' }}
           >
             {intl.formatMessage({ id: 'app.common.max', defaultMessage: 'Max' })}
           </Button>
@@ -372,26 +339,28 @@ const UnstakeTab = ({ balances }: Props) => {
 
       <Box
         sx={{
-          width: '100%',
-          padding: '25px 20px',
-          border: '1px solid',
-          borderTop: 'none',
-          borderBottomLeftRadius: '12px',
-          borderBottomRightRadius: '12px',
-          borderColor: theme.palette.grey[800],
-          mt: '-25px'
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 1.5,
+          p: { xs: 1.5, sm: 2 },
+          borderRadius: 'var(--r-control)',
+          bgcolor: 'var(--surface3)',
+          overflowWrap: 'anywhere'
         }}
       >
         <Box
           sx={{
             display: 'flex',
-            justifyContent: 'space-between',
-            width: '100%',
-            backgroundColor: theme.palette.background.paper,
-            margin: '10px 0'
+            flexDirection: 'column',
+            gap: 0.5
           }}
         >
-          <Typography id="unstake-balance-value" variant="h4" component="p" fontWeight="normal">
+          <Typography id="unstake-balance-value"
+            variant="h4"
+            component="p"
+            fontWeight="normal"
+            sx={{ typography: 'body2', color: 'text.secondary' }}
+          >
             {intl.formatMessage(
               { id: 'app.common.balance', defaultMessage: 'Balance: {amount} {symbol}' },
               { amount: balanceDisplay, symbol: tokenMeta.token }
@@ -406,14 +375,7 @@ const UnstakeTab = ({ balances }: Props) => {
           disabled={isButtonDisabled}
           aria-label={submitAccessibleName}
           aria-describedby="unstake-balance-value unstake-status"
-          sx={{
-            height: '58px',
-            width: '100%',
-            marginTop: '20px',
-            fontFamily: 'Roboto, Arial, sans-serif',
-            fontSize: '18px',
-            fontWeight: 700
-          }}
+          sx={{ width: '100%', overflowWrap: 'anywhere' }}
         >
           {buttonText}
         </Button>

@@ -105,49 +105,40 @@ const WithdrawTab = ({ balances }: Props) => {
       : undefined;
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, padding: 0 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <Box
         sx={{
           display: 'flex',
           flexDirection: 'column',
-          gap: 1,
-          padding: '20px',
-          bgcolor: theme.palette.background.default,
-          borderBottomLeftRadius: '12px',
-          borderBottomRightRadius: '12px'
+          gap: 1.5
         }}
       >
-        <Box
-          sx={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            width: '100%',
-            height: '80px',
-            alignItems: 'center',
-            marginBottom: '20px',
-            marginTop: '15px'
-          }}
-        >
-          <Box
-            sx={{
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              height: '100%',
-              width: '100%'
-            }}
-          >
-            <Typography variant="body2" color="text.main" fontWeight="bold">
+        <Box sx={{ minWidth: 0 }}>
+          <Box sx={{ display: 'grid', gap: 0.5 }}>
+            <Typography
+              variant="body2"
+              color="text.main"
+              fontWeight="bold"
+              sx={{ typography: 'h3', color: theme.palette.text.primary, minWidth: 0, overflowWrap: 'anywhere' }}
+            >
               {intl.formatMessage({ id: 'app.withdraw.heading', defaultMessage: 'Withdraw' })}
             </Typography>
-            <Typography variant="body2">
+            <Typography variant="body2" sx={{ typography: 'overline', color: 'text.secondary', overflowWrap: 'anywhere' }}>
               {intl.formatMessage({ id: 'app.withdraw.cooldownedAmount', defaultMessage: 'Cooldowned amount:' })}
             </Typography>
-            <Typography id="stake-withdraw-status" variant="caption" color="text.secondary">
+            <Typography
+              id="stake-withdraw-status"
+              variant="caption"
+              color="text.secondary"
+              sx={{
+                color: withdrawTx.txState === 'error' ? 'error.main' : isCooldownActive && !statusMessage ? 'warning.main' : 'text.secondary',
+                overflowWrap: 'anywhere'
+              }}
+            >
               {renderStatus()}
             </Typography>
           </Box>
-          <Box sx={{ paddingRight: '20px', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center' }} />
+          <Box sx={{ display: 'none' }} />
         </Box>
 
         <Box component="span" id="stake-withdraw-token-label" sx={visuallyHidden}>
@@ -169,29 +160,40 @@ const WithdrawTab = ({ balances }: Props) => {
 
       <Box
         sx={{
-          width: '100%',
-          padding: '25px 20px',
-          border: '1px solid',
-          borderTop: 'none',
-          borderBottomLeftRadius: '12px',
-          borderBottomRightRadius: '12px',
-          borderColor: theme.palette.grey[800],
-          mt: '-25px'
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 1.5,
+          p: { xs: 1.5, sm: 2 },
+          borderRadius: 'var(--r-control)',
+          bgcolor: 'var(--surface3)',
+          overflowWrap: 'anywhere'
         }}
       >
         <Box
           sx={{
             display: 'flex',
+            flexWrap: 'wrap',
             justifyContent: 'space-between',
-            width: '100%',
-            backgroundColor: theme.palette.background.paper,
-            margin: '10px 0'
+            alignItems: 'baseline',
+            columnGap: 1
           }}
         >
-          <Typography id="stake-withdrawable-label" variant="h4" component="p" fontWeight="normal">
+          <Typography id="stake-withdrawable-label"
+            variant="h4"
+            component="p"
+            fontWeight="normal"
+            sx={{ typography: 'body2', color: 'text.secondary' }}
+          >
             {intl.formatMessage({ id: 'app.withdraw.withdrawable', defaultMessage: 'Withdrawable' })}
           </Typography>
-          <Typography id="stake-withdrawable-value" variant="h4" component="p" fontWeight="normal" textAlign="right">
+          <Typography
+            id="stake-withdrawable-value"
+            variant="h4"
+            component="p"
+            fontWeight="normal"
+            textAlign="right"
+            sx={{ fontWeight: 600, fontVariantNumeric: 'tabular-nums', minWidth: 0 }}
+          >
             {formattedUnderlyingAmount} {tokenMeta.underlyingSymbol}
           </Typography>
         </Box>
@@ -203,14 +205,7 @@ const WithdrawTab = ({ balances }: Props) => {
           disabled={isButtonDisabled}
           aria-label={submitAccessibleName}
           aria-describedby="stake-withdrawable-label stake-withdrawable-value stake-withdraw-status"
-          sx={{
-            height: '58px',
-            width: '100%',
-            marginTop: '20px',
-            fontFamily: 'Roboto, Arial, sans-serif',
-            fontSize: '18px',
-            fontWeight: 700
-          }}
+          sx={{ width: '100%', overflowWrap: 'anywhere' }}
         >
           {submitLabel}
         </Button>

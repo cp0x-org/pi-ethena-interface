@@ -1,9 +1,7 @@
-import { useNavigate } from 'react-router-dom';
 import { useIntl } from 'react-intl';
 
 import Box from '@mui/material/Box';
-import { Typography, CircularProgress, Paper, Stack, useTheme, Card, Tabs, Tab } from '@mui/material';
-import Grid from '@mui/material/Grid';
+import { Typography, CircularProgress, Stack, Tabs, Tab } from '@mui/material';
 import TabPanel from './components/TabPanel';
 import React, { useEffect, useState } from 'react';
 import { useChainId } from 'wagmi';
@@ -15,7 +13,6 @@ import { BalanceRefreshProvider } from 'contexts/BalanceRefreshContext';
 import { visuallyHidden } from 'utils/a11y';
 
 export default function MainPage() {
-  const theme = useTheme();
   const intl = useIntl();
   const [tabValue, setTabValue] = useState(0);
   const chainId = useChainId();
@@ -45,65 +42,44 @@ export default function MainPage() {
 
   return (
     <BalanceRefreshProvider refetchBalances={refetchBalances}>
-      <Box sx={{ padding: '16px 0px' }}>
+      <Stack spacing={2.5} useFlexGap sx={{ maxWidth: 640, mx: 'auto' }}>
         <Typography component="h1" sx={visuallyHidden}>
           {intl.formatMessage({ id: 'app.page.title', defaultMessage: 'Ethena Permissionless Interface' })}
         </Typography>
-        <Paper sx={{ padding: 0, marginBottom: 3 }}>
-          <Grid container spacing={12.5}>
-            <Grid size={{ xs: 12, md: 7 }}>
-              <Grid size={{ xs: 12 }}>
-                <SummarySection balances={balances} />
-              </Grid>
-            </Grid>
+        <SummarySection balances={balances} />
 
-            <Grid size={{ xs: 12, md: 5 }}>
-              <Box sx={{ borderBottom: 1, borderColor: 'divider' }}>
-                <Tabs
-                  value={tabValue}
-                  onChange={handleTabChange}
-                  aria-label={intl.formatMessage({ id: 'app.page.products', defaultMessage: 'Ethena products' })}
-                  sx={{
-                    height: '58px',
-                    minHeight: '58px',
-                    borderColor: 'black',
-                    width: '100%',
-                    '& .MuiTabs-flexContainer': {
-                      border: 0,
-                      height: '100%',
-                      width: '100%'
-                    }
-                  }}
-                >
-                  <Tab
-                    label={intl.formatMessage({ id: 'app.page.tab.staking', defaultMessage: 'Staking' })}
-                    id="product-tab-0"
-                    aria-controls="product-tabpanel-0"
-                    sx={{ height: '100%', flex: 1 }}
-                  />
-                  {isEthereum && (
-                    <Tab
-                      label={intl.formatMessage({ id: 'app.page.tab.locking', defaultMessage: 'Locking' })}
-                      id="product-tab-1"
-                      aria-controls="product-tabpanel-1"
-                      sx={{ height: '100%', flex: 1 }}
-                    />
-                  )}
-                </Tabs>
-              </Box>
+        <Box>
+          <Tabs
+            value={tabValue}
+            onChange={handleTabChange}
+            aria-label={intl.formatMessage({ id: 'app.page.products', defaultMessage: 'Ethena products' })}
+            variant="fullWidth"
+            sx={{ mb: 1.5 }}
+          >
+            <Tab
+              label={intl.formatMessage({ id: 'app.page.tab.staking', defaultMessage: 'Staking' })}
+              id="product-tab-0"
+              aria-controls="product-tabpanel-0"
+            />
+            {isEthereum && (
+              <Tab
+                label={intl.formatMessage({ id: 'app.page.tab.locking', defaultMessage: 'Locking' })}
+                id="product-tab-1"
+                aria-controls="product-tabpanel-1"
+              />
+            )}
+          </Tabs>
 
-              <TabPanel idPrefix="product" value={tabValue} index={0} sx={{ bgcolor: theme.palette.background.paper }}>
-                <StakeActionForms balances={balances} />{' '}
-              </TabPanel>
-              {isEthereum && (
-                <TabPanel idPrefix="product" value={tabValue} index={1} sx={{ bgcolor: theme.palette.background.paper }}>
-                  <LockActionForms balances={balances} />{' '}
-                </TabPanel>
-              )}
-            </Grid>
-          </Grid>
-        </Paper>
-      </Box>
+          <TabPanel idPrefix="product" value={tabValue} index={0}>
+            <StakeActionForms balances={balances} />
+          </TabPanel>
+          {isEthereum && (
+            <TabPanel idPrefix="product" value={tabValue} index={1}>
+              <LockActionForms balances={balances} />
+            </TabPanel>
+          )}
+        </Box>
+      </Stack>
     </BalanceRefreshProvider>
   );
 }

@@ -236,6 +236,10 @@ const StakeTab = ({ balances }: Props) => {
       role={isStatusError ? 'alert' : 'status'}
       variant="body2"
       color="text.secondary"
+      sx={{
+        color: networkStatusMessage ? 'warning.main' : isStatusError ? 'error.main' : 'text.secondary',
+        overflowWrap: 'anywhere'
+      }}
     >
       {networkStatusMessage ?? statusMessage ?? ''}
     </Typography>
@@ -275,54 +279,32 @@ const StakeTab = ({ balances }: Props) => {
   );
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, padding: 0 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <Box
         sx={{
           display: 'flex',
           flexDirection: 'column',
-          gap: 1,
-          padding: '20px',
-          bgcolor: theme.palette.background.default,
-          borderBottomLeftRadius: '12px',
-          borderBottomRightRadius: '12px'
+          gap: 1.5
         }}
       >
-        <Box
-          sx={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            width: '100%',
-            height: '80px',
-            alignItems: 'center',
-            marginBottom: '20px',
-            marginTop: '15px'
-          }}
-        >
-          <Box
-            sx={{
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              height: '100%',
-              width: '100%'
-            }}
-          >
-            <Typography variant="body2" color="text.main" fontWeight="bold">
+        <Box sx={{ minWidth: 0 }}>
+          <Box sx={{ display: 'grid', gap: 0.5 }}>
+            <Typography
+              variant="body2"
+              color="text.main"
+              fontWeight="bold"
+              sx={{ typography: 'h3', color: theme.palette.text.primary, minWidth: 0, overflowWrap: 'anywhere' }}
+            >
               {intl.formatMessage({ id: 'app.stake.heading', defaultMessage: 'Stake' })}
             </Typography>
-            <Typography variant="body2">{intl.formatMessage({ id: 'app.stake.amountLabel', defaultMessage: 'Stake Amount:' })}</Typography>
+            <Typography
+              variant="body2"
+              sx={{ typography: 'overline', color: 'text.secondary', overflowWrap: 'anywhere' }}
+            >{intl.formatMessage({ id: 'app.stake.amountLabel', defaultMessage: 'Stake Amount:' })}</Typography>
           </Box>
-          <Box
-            sx={{
-              paddingRight: '10px',
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'center',
-              alignItems: 'center'
-            }}
-          />
+          <Box sx={{ display: 'none' }} />
         </Box>
-        <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
           <CustomInput
             autoFocus
             type="text"
@@ -339,7 +321,7 @@ const StakeTab = ({ balances }: Props) => {
               'aria-describedby': amountDescribedBy,
               'aria-invalid': isAmountExceedsBalance || undefined
             }}
-            sx={{ flex: 1 }}
+            sx={{ flex: '1 1 15rem' }}
           />
           <Box component="span" id="stake-token-label" sx={visuallyHidden}>
             {intl.formatMessage({ id: 'app.stake.tokenLabel', defaultMessage: 'Token to stake' })}
@@ -351,6 +333,7 @@ const StakeTab = ({ balances }: Props) => {
             value={stakeTokenAddress}
             onChange={handleChangeStakeToken}
             variant="outlined"
+            sx={{ flex: '1 1 7rem' }}
           >
             <MenuItem value={tokenOptions.ENA}>ENA</MenuItem>
             <MenuItem value={tokenOptions.USDE}>USDe</MenuItem>
@@ -368,6 +351,7 @@ const StakeTab = ({ balances }: Props) => {
                 onChange={handleChangeStakeNetwork}
                 variant="outlined"
                 disabled={!hasActiveStakeNetworks}
+                sx={{ flex: '1 1 9rem' }}
                 inputProps={{ 'aria-describedby': showUnstakeWarning ? 'stake-network-warning' : undefined }}
               >
                 {!hasActiveStakeNetworks && (
@@ -377,9 +361,9 @@ const StakeTab = ({ balances }: Props) => {
                 )}
                 {activeStakeNetworks.map((network) => (
                   <MenuItem key={network.key} value={network.key}>
-                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, minWidth: 0 }}>
                       {/* decorative: the network name is right next to the icon */}
-                      <Box component="img" src={network.iconSrc} alt="" sx={{ width: 20, height: 20 }} />
+                      <Box component="img" src={network.iconSrc} alt="" sx={{ width: 20, height: 20, flexShrink: 0 }} />
                       <span>{network.label}</span>
                     </Box>
                   </MenuItem>
@@ -393,14 +377,16 @@ const StakeTab = ({ balances }: Props) => {
             id="stake-receive"
             sx={{
               display: 'flex',
+              flexWrap: 'wrap',
               justifyContent: 'space-between',
-              marginTop: '8px'
+              columnGap: 1,
+              overflowWrap: 'anywhere'
             }}
           >
             <Typography variant="body2" color="text.secondary">
               {intl.formatMessage({ id: 'app.stake.youReceive', defaultMessage: 'You receive (sUSDe)' })}
             </Typography>
-            <Typography variant="body2" color="text.main">
+            <Typography variant="body2" color="text.main" sx={{ color: 'text.primary', fontVariantNumeric: 'tabular-nums' }}>
               {internalAmountDisplay} sUSDe
             </Typography>
           </Box>
@@ -412,11 +398,7 @@ const StakeTab = ({ balances }: Props) => {
             { id: 'app.common.presetAmount', defaultMessage: 'Preset {symbol} amount' },
             { symbol: tokenLabel }
           )}
-          sx={{
-            display: 'flex',
-            gap: 1,
-            mb: 2
-          }}
+          sx={{ display: 'flex', gap: 1 }}
         >
           <Button
             variant="outlined"
@@ -427,11 +409,7 @@ const StakeTab = ({ balances }: Props) => {
               { id: 'app.common.percentOfBalance', defaultMessage: '{percent}% of available {symbol} balance' },
               { percent: 25, symbol: tokenLabel }
             )}
-            sx={{
-              flex: 1,
-              bgcolor: activePercentage === 25 ? theme.palette.secondary.main : 'transparent',
-              color: activePercentage === 25 ? theme.palette.background.paper : 'inherit'
-            }}
+            sx={{ flex: 1, minWidth: 0, px: 1, overflowWrap: 'anywhere' }}
           >
             25%
           </Button>
@@ -444,11 +422,7 @@ const StakeTab = ({ balances }: Props) => {
               { id: 'app.common.percentOfBalance', defaultMessage: '{percent}% of available {symbol} balance' },
               { percent: 50, symbol: tokenLabel }
             )}
-            sx={{
-              flex: 1,
-              bgcolor: activePercentage === 50 ? theme.palette.secondary.main : 'transparent',
-              color: activePercentage === 50 ? theme.palette.background.paper : 'inherit'
-            }}
+            sx={{ flex: 1, minWidth: 0, px: 1, overflowWrap: 'anywhere' }}
           >
             50%
           </Button>
@@ -461,11 +435,7 @@ const StakeTab = ({ balances }: Props) => {
               { id: 'app.common.percentOfBalance', defaultMessage: '{percent}% of available {symbol} balance' },
               { percent: 75, symbol: tokenLabel }
             )}
-            sx={{
-              flex: 1,
-              bgcolor: activePercentage === 75 ? theme.palette.secondary.main : 'transparent',
-              color: activePercentage === 75 ? theme.palette.background.paper : 'inherit'
-            }}
+            sx={{ flex: 1, minWidth: 0, px: 1, overflowWrap: 'anywhere' }}
           >
             75%
           </Button>
@@ -478,11 +448,7 @@ const StakeTab = ({ balances }: Props) => {
               { id: 'app.common.maxOfBalance', defaultMessage: 'Max available {symbol} balance' },
               { symbol: tokenLabel }
             )}
-            sx={{
-              flex: 1,
-              bgcolor: activePercentage === 100 ? theme.palette.secondary.main : 'transparent',
-              color: activePercentage === 100 ? theme.palette.background.paper : 'inherit'
-            }}
+            sx={{ flex: 1, minWidth: 0, px: 1, overflowWrap: 'anywhere' }}
           >
             {intl.formatMessage({ id: 'app.common.max', defaultMessage: 'Max' })}
           </Button>
@@ -491,26 +457,28 @@ const StakeTab = ({ balances }: Props) => {
 
       <Box
         sx={{
-          width: '100%',
-          padding: '25px 20px',
-          border: '1px solid',
-          borderTop: 'none',
-          borderBottomLeftRadius: '12px',
-          borderBottomRightRadius: '12px',
-          borderColor: theme.palette.grey[800],
-          mt: '-25px'
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 1.5,
+          p: { xs: 1.5, sm: 2 },
+          borderRadius: 'var(--r-control)',
+          bgcolor: 'var(--surface3)',
+          overflowWrap: 'anywhere'
         }}
       >
         <Box
           sx={{
             display: 'flex',
-            justifyContent: 'space-between',
-            width: '100%',
-            backgroundColor: theme.palette.background.paper,
-            margin: '10px 0'
+            flexDirection: 'column',
+            gap: 0.5
           }}
         >
-          <Typography id="stake-balance-value" variant="h4" component="p" fontWeight="normal">
+          <Typography id="stake-balance-value"
+            variant="h4"
+            component="p"
+            fontWeight="normal"
+            sx={{ typography: 'body2', color: 'text.secondary' }}
+          >
             {intl.formatMessage(
               { id: 'app.common.balance', defaultMessage: 'Balance: {amount} {symbol}' },
               { amount: balanceDisplay, symbol: tokenMeta.token }
@@ -519,7 +487,7 @@ const StakeTab = ({ balances }: Props) => {
           {renderStatus()}
         </Box>
         {showUnstakeWarning && (
-          <Typography id="stake-network-warning" variant="body2" sx={{ color: theme.palette.warning.main, mb: 1 }}>
+          <Typography id="stake-network-warning" variant="body2" sx={{ color: 'warning.main' }}>
             {intl.formatMessage({
               id: 'app.stake.unstakeWarning',
               defaultMessage: 'Unstake is currently only available on Ethereum. For other networks, please use bridge or swap.'
@@ -533,14 +501,7 @@ const StakeTab = ({ balances }: Props) => {
           disabled={isButtonDisabled}
           aria-label={submitAccessibleName}
           aria-describedby={describedBy('stake-balance-value', 'stake-status', showUnstakeWarning ? 'stake-network-warning' : null)}
-          sx={{
-            height: '58px',
-            width: '100%',
-            marginTop: '20px',
-            fontFamily: 'Roboto, Arial, sans-serif',
-            fontSize: '18px',
-            fontWeight: 700
-          }}
+          sx={{ width: '100%', overflowWrap: 'anywhere' }}
         >
           {buttonText}
         </Button>

@@ -26,7 +26,7 @@ export default function LanguageSwitcher() {
   const chineseLabel = intl.formatMessage({ id: 'app.language.chinese', defaultMessage: '中文' });
   const englishShortLabel = intl.formatMessage({ id: 'app.language.englishShort', defaultMessage: 'EN' });
 
-  const handleChange = (event: SelectChangeEvent<unknown>) => {
+  const handleChange = (event: SelectChangeEvent<I18n>) => {
     onChangeLocale(event.target.value as I18n);
   };
 
@@ -35,7 +35,7 @@ export default function LanguageSwitcher() {
       <Box component="span" id="language-switcher-label" sx={visuallyHidden}>
         {intl.formatMessage({ id: 'app.language.label', defaultMessage: 'Select language' })}
       </Box>
-      <Select
+      <Select<I18n>
         id="languageSwitcher"
         name="language"
         labelId="language-switcher-label"
@@ -45,18 +45,16 @@ export default function LanguageSwitcher() {
         renderValue={() => (value === 'zh' ? chineseLabel : englishShortLabel)}
         variant="outlined"
         size="small"
-        // Borderless so the control blends into the existing header instead of
-        // introducing a new visual style next to the connect button.
         sx={{
-          color: 'text.primary',
-          fontSize: '0.875rem',
-          '& .MuiSelect-select': {
-            background: 'none',
-            padding: '6px 24px 6px 8px'
-          },
-          '& .MuiOutlinedInput-notchedOutline': { border: 'none' },
-          '&:hover .MuiOutlinedInput-notchedOutline': { border: 'none' },
-          '& .MuiSelect-icon': { color: 'inherit' }
+          minWidth: 76,
+          height: 40,
+          bgcolor: 'var(--surface2)',
+          boxShadow: 'var(--sh-button)',
+          borderRadius: 'var(--r-pill)',
+          color: 'var(--ink)',
+          '& .MuiSelect-select': { paddingY: 0.5, paddingLeft: 1.5, fontSize: 'var(--t-body-size)', fontWeight: 500 },
+          '&:hover': { bgcolor: 'var(--menu-hover)' },
+          '&:hover .MuiSelect-icon': { color: 'var(--ink2)' }
         }}
       >
         <MenuItem value="en">{englishLabel}</MenuItem>

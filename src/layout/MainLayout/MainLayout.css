@@ -1,0 +1,83 @@
+html {
+  scroll-padding-block-start: var(--app-header-h, 0px);
+}
+
+.ethena-shell > div > header {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1100;
+  background: var(--bg);
+}
+
+.ethena-shell > div > header nav a {
+  border-radius: var(--r-chip);
+}
+
+.ethena-shell > div > header > nav a {
+  padding: 4px 8px;
+}
+
+.ethena-shell > div > header nav a:hover {
+  color: var(--ink2);
+  background: var(--menu-hover);
+}
+
+@media (max-width: 899px) {
+  .ethena-shell > div > header {
+    flex-wrap: wrap;
+    height: auto;
+    min-height: 64px;
+    padding-block: 8px;
+  }
+
+  .ethena-shell > div > header > :last-child {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 100%;
+  }
+}
+
+@media (max-width: 639px) {
+  .ethena-shell > div > header {
+    gap: 8px;
+    padding-inline: 12px;
+  }
+}
+
+#main-content .MuiTab-root {
+  min-width: 0;
+  max-width: none;
+  padding-inline: 8px;
+  overflow-wrap: anywhere;
+}
+
+.MuiTab-root.Mui-selected,
+.MuiTab-root.Mui-selected:hover {
+  color: var(--ink);
+}
+
+#main-content .MuiButton-outlined[aria-pressed='true'] {
+  color: var(--accent);
+  background-color: var(--accent-bg);
+  box-shadow: inset 0 0 0 1px var(--accent-border);
+}
+
+.MuiTooltip-popper .MuiTooltip-tooltip,
+.MuiMenu-list .MuiMenuItem-root {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.MuiCircularProgress-root.MuiCircularProgress-colorPrimary {
+  color: var(--muted);
+}
+
+.MuiLinearProgress-root {
+  border-radius: var(--r-pill);
+  background-color: var(--ring-track);
+}
+
+.MuiLinearProgress-root .MuiLinearProgress-bar {
+  border-radius: inherit;
+  background-color: var(--muted);
+}
