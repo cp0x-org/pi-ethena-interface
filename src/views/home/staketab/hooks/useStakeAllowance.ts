@@ -1,5 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
-import { useReadContract } from 'wagmi';
+import { useAllowanceCheck } from 'hooks/useAllowanceCheck';
 
 import { StakeTokenMeta } from './useStakeTokenSelection';
 
@@ -12,13 +11,6 @@ interface UseStakeAllowanceParams {
   isApprovalRequired?: boolean;
 }
 
-interface UseStakeAllowanceResult {
-  allowanceChecking: boolean;
-  isAllowanceSufficient: boolean;
-  refetchAllowance?: () => Promise<unknown>;
-  allowanceValue?: bigint;
-}
-
 export const useStakeAllowance = ({
   tokenMeta,
   userAddress,
@@ -26,46 +18,21 @@ export const useStakeAllowance = ({
   debouncedAmountInput,
   parsedAmount,
   isApprovalRequired = true
-}: UseStakeAllowanceParams): UseStakeAllowanceResult => {
-  const [allowanceChecking, setAllowanceChecking] = useState(false);
-
-  const shouldCheckAllowance = isApprovalRequired;
-
-  const { data: allowance, refetch } = useReadContract({
-    abi: tokenMeta.approveAbi,
-    address: tokenMeta.tokenAddress as `0x${string}`,
-    functionName: 'allowance',
-    args: [userAddress as `0x${string}`, tokenMeta.stakingAddress as `0x${string}`],
-    query: {
-      enabled: shouldCheckAllowance && !!userAddress
-    }
+}: UseStakeAllowanceParams) => {
+  const check = useAllowanceCheck({
+    owner: userAddress,
+    token: tokenMeta.tokenAddress,
+    spender: tokenMeta.stakingAddress,
+    chainId: isApprovalRequired ? 1 : undefined,
+    input: amountInput,
+    settled: debouncedAmountInput,
+    amount: parsedAmount,
+    required: isApprovalRequired
   });
 
-  useEffect(() => {
-    if (!shouldCheckAllowance) return;
-    if (amountInput && amountInput !== debouncedAmountInput) {
-      setAllowanceChecking(true);
-    }
-  }, [amountInput, debouncedAmountInput, shouldCheckAllowance]);
-
-  useEffect(() => {
-    if (!shouldCheckAllowance) return;
-    if (!debouncedAmountInput || !refetch) return;
-    refetch();
-    setAllowanceChecking(false);
-  }, [debouncedAmountInput, refetch, shouldCheckAllowance]);
-
-  const isAllowanceSufficient = useMemo(() => {
-    if (!shouldCheckAllowance) return true;
-    if (!parsedAmount || parsedAmount === 0n) return false;
-    if (!allowance) return false;
-    return allowance >= parsedAmount;
-  }, [allowance, parsedAmount, shouldCheckAllowance]);
-
   return {
-    allowanceChecking: shouldCheckAllowance ? allowanceChecking : false,
-    isAllowanceSufficient,
-    refetchAllowance: shouldCheckAllowance ? refetch : undefined,
-    allowanceValue: shouldCheckAllowance ? allowance : undefined
+    ...check,
+    isAllowanceSufficient: check.isApproved,
+    approvalKey: isApprovalRequired && amountInput === debouncedAmountInput && !check.allowanceError ? check.scopeKey : undefined
   };
 };

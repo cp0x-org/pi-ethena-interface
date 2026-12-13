@@ -71,7 +71,7 @@ const StakeTab = ({ balances }: Props) => {
     resetAmount
   } = useStakeAmount('');
 
-  const { allowanceChecking, isAllowanceSufficient, refetchAllowance } = useStakeAllowance({
+  const { allowanceChecking, allowanceError, ready, approvalKey, isAllowanceSufficient, refetchAllowance } = useStakeAllowance({
     tokenMeta,
     userAddress,
     amountInput,
@@ -101,6 +101,7 @@ const StakeTab = ({ balances }: Props) => {
     tokenMeta,
     parsedAmount,
     isAllowanceSufficient,
+    approvalKey: approvalKey && activeChainId === ETHEREUM_CHAIN_ID ? approvalKey : undefined,
     stakeNetwork,
     userAddress,
     onApprovalConfirmed: refetchAllowance,
@@ -144,6 +145,7 @@ const StakeTab = ({ balances }: Props) => {
   const buttonState = useMemo(() => {
     if (isNetworkMismatch) return 'switchNetwork' as const;
     if (allowanceChecking) return 'checkingAllowance' as const;
+    if (allowanceError) return 'allowanceError' as const;
     if (!formattedAmount) return 'enterAmount' as const;
     if (isAmountExceedsBalance) return 'insufficientBalance' as const;
 
@@ -159,6 +161,7 @@ const StakeTab = ({ balances }: Props) => {
     return 'submit' as const;
   }, [
     allowanceChecking,
+    allowanceError,
     approveTx.txState,
     formattedAmount,
     isAllowanceSufficient,
@@ -173,6 +176,8 @@ const StakeTab = ({ balances }: Props) => {
         return requiredNetworkLabel
           ? intl.formatMessage({ id: 'app.stake.switchTo', defaultMessage: 'Switch to {network}' }, { network: requiredNetworkLabel })
           : intl.formatMessage({ id: 'app.stake.switchNetwork', defaultMessage: 'Switch network' });
+      case 'allowanceError':
+        return intl.formatMessage({ id: 'common.retryAllowance', defaultMessage: 'Retry allowance check' });
       case 'checkingAllowance':
         return intl.formatMessage({ id: 'app.stake.checkingAllowance', defaultMessage: 'Checking allowance...' });
       case 'enterAmount':
@@ -497,8 +502,8 @@ const StakeTab = ({ balances }: Props) => {
         <Button
           variant="contained"
           color="primary"
-          onClick={handleStake}
-          disabled={isButtonDisabled}
+          onClick={allowanceError ? () => void refetchAllowance?.() : handleStake}
+          disabled={(!ready && !allowanceError) || isButtonDisabled}
           aria-label={submitAccessibleName}
           aria-describedby={describedBy('stake-balance-value', 'stake-status', showUnstakeWarning ? 'stake-network-warning' : null)}
           sx={{ width: '100%', overflowWrap: 'anywhere' }}

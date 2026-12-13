@@ -54,6 +54,7 @@ interface UseStakeTransactionsParams {
   tokenMeta: StakeTokenMeta;
   parsedAmount: bigint | null;
   isAllowanceSufficient: boolean;
+  approvalKey?: string;
   stakeNetwork: StakeNetwork;
   userAddress?: Address;
   onApprovalConfirmed?: () => void;
@@ -73,6 +74,7 @@ interface UseStakeTransactionsResult {
 
 type PendingStake = {
   amount: bigint;
+  key: string;
   token: StakeTokenSymbol;
   network: StakeNetwork;
 };
@@ -81,6 +83,7 @@ export const useStakeTransactions = ({
   tokenMeta,
   parsedAmount,
   isAllowanceSufficient,
+  approvalKey,
   stakeNetwork,
   userAddress,
   onApprovalConfirmed,
@@ -93,7 +96,7 @@ export const useStakeTransactions = ({
   const layerZeroNetwork = getStakeNetworkByKey()[stakeNetwork];
   const layerZeroClient = usePublicClient({ chainId: layerZeroNetwork?.chainId });
 
-  const [pendingStake, setPendingStake] = useState<PendingStake | null>(null);
+  const pendingStake = useRef<PendingStake | null>(null);
   const [internalAmount, setInternalAmount] = useState<bigint | null>(null);
   const [isInternalAmountLoading, setIsInternalAmountLoading] = useState(false);
   // Stored as a message id (not a formatted string) so it re-localises when the language changes.
@@ -106,12 +109,14 @@ export const useStakeTransactions = ({
   const isLayerZeroReady = Boolean(layerZeroNetwork?.lzEid && layerZeroNetwork?.usdeOftAddress);
   const shouldQuoteInternalAmount = isUsde && parsedAmount !== null && parsedAmount > 0n;
 
+  const resetApproval = approveTx.resetTx;
+  const resetStake = stakeTx.resetTx;
   const resetTransactions = useCallback(() => {
-    approveTx.resetTx();
-    stakeTx.resetTx();
-    setPendingStake(null);
+    resetApproval();
+    resetStake();
+    pendingStake.current = null;
     setConfigMessageId(null);
-  }, [approveTx.resetTx, stakeTx.resetTx]);
+  }, [resetApproval, resetStake]);
 
   const fetchInternalAmount = useCallback(
     async (amount: bigint) => {
@@ -238,9 +243,10 @@ export const useStakeTransactions = ({
       return;
     }
 
-    setPendingStake({ amount: parsedAmount, token, network: stakeNetwork });
-
+    pendingStake.current = null;
     if (!isAllowanceSufficient) {
+      if (!approvalKey) return;
+      pendingStake.current = { amount: parsedAmount, token, network: stakeNetwork, key: approvalKey };
       await approveTx.sendTransaction({
         abi: approveAbi,
         address: tokenAddress as Address,
@@ -254,6 +260,7 @@ export const useStakeTransactions = ({
   }, [
     approveAbi,
     approveTx,
+    approvalKey,
     isAllowanceSufficient,
     isLayerZeroReady,
     isLayerZeroUsde,
@@ -280,24 +287,31 @@ export const useStakeTransactions = ({
   }, [approveTx.txState, intl, onApprovalConfirmed]);
 
   useEffect(() => {
+    const intent = pendingStake.current;
+    if (!intent) return;
     if (
-      approveTx.txState === 'confirmed' &&
-      pendingStake &&
-      pendingStake.token === token &&
-      pendingStake.network === stakeNetwork &&
-      isAllowanceSufficient &&
-      stakeTx.txState === 'idle'
+      intent.key !== approvalKey ||
+      intent.network !== stakeNetwork ||
+      intent.token !== token ||
+      intent.amount !== parsedAmount ||
+      approveTx.txState === 'error'
     ) {
-      submitStake(pendingStake.amount);
+      pendingStake.current = null;
+      return;
     }
-  }, [approveTx.txState, isAllowanceSufficient, pendingStake, stakeNetwork, submitStake, stakeTx.txState, token]);
+    if (approveTx.txState === 'confirmed' && isAllowanceSufficient && stakeTx.txState === 'idle') {
+      // Consume before submission. A render or a delayed read cannot repeat it.
+      pendingStake.current = null;
+      void submitStake(intent.amount);
+    }
+  }, [approvalKey, approveTx.txState, isAllowanceSufficient, parsedAmount, stakeNetwork, submitStake, stakeTx.txState, token]);
 
   const prevStakeTxState = useRef(stakeTx.txState);
   useEffect(() => {
     if (prevStakeTxState.current !== stakeTx.txState) {
       if (stakeTx.txState === 'confirmed') {
         dispatchSuccess(intl.formatMessage({ id: 'app.tx.stakeConfirmed', defaultMessage: 'Stake confirmed' }));
-        setPendingStake(null);
+        pendingStake.current = null;
         onStakeConfirmed?.();
         resetTransactions();
       } else if (stakeTx.txState === 'error') {
