@@ -19,6 +19,15 @@ starts a fresh generation. Neither operation requests a transaction.
 The selected route must match the connected wallet's actual chain even
 when no approval is required.
 
+An approval for staking or locking can continue only once after its receipt,
+a newer allowance read and a match on the original payer, network, asset,
+spender and amount. A receipt owns one refresh. A manual retry only reads.
+
+A cross-chain staking quote belongs to the exact route and draft. Changing
+the form, wallet, token, balance eligibility or network abandons that quote.
+Read the connected account again immediately before the wallet request.
+Changing back cannot revive a superseded quote.
+
 Test with a return to the previous input, a clear, zero allowance, a missing
 quote, a changed account or network and another spender. No test signs a
 transaction.

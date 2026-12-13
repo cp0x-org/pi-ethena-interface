@@ -1,6 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useIntl } from 'react-intl';
-import { usePublicClient } from 'wagmi';
+import { useAccount, useConfig, usePublicClient } from 'wagmi';
+import { getAccount } from 'wagmi/actions';
 import { Options } from '@layerzerolabs/lz-v2-utilities';
 import { encodeAbiParameters, padHex, type Abi, type Address, type Hex } from 'viem';
 
@@ -59,7 +60,6 @@ interface UseStakeTransactionsParams {
   userAddress?: Address;
   readGeneration: number;
   allowanceReady: boolean;
-  onApprovalConfirmed: () => number;
   onStakeConfirmed?: () => void;
 }
 
@@ -77,7 +77,7 @@ interface UseStakeTransactionsResult {
 type PendingStake = {
   amount: bigint;
   key: string;
-  afterReceipt?: number;
+  requestedAt: number;
   token: StakeTokenSymbol;
   network: StakeNetwork;
 };
@@ -91,7 +91,6 @@ export const useStakeTransactions = ({
   allowanceReady,
   stakeNetwork,
   userAddress,
-  onApprovalConfirmed,
   onStakeConfirmed
 }: UseStakeTransactionsParams): UseStakeTransactionsResult => {
   const intl = useIntl();
@@ -101,7 +100,11 @@ export const useStakeTransactions = ({
   const layerZeroNetwork = getStakeNetworkByKey()[stakeNetwork];
   const layerZeroClient = usePublicClient({ chainId: layerZeroNetwork?.chainId });
 
+  const config = useConfig();
+  const wallet = useAccount();
   const pendingStake = useRef<PendingStake | null>(null);
+  const quote = useRef<object | null>(null);
+  const [quoting, setQuoting] = useState(false);
   const [internalAmount, setInternalAmount] = useState<bigint | null>(null);
   const [isInternalAmountLoading, setIsInternalAmountLoading] = useState(false);
   // Stored as a message id (not a formatted string) so it re-localises when the language changes.
@@ -111,12 +114,39 @@ export const useStakeTransactions = ({
 
   const isUsde = token === 'USDE';
   const isLayerZeroUsde = isUsde && stakeNetwork !== 'ethereum';
-  const isLayerZeroReady = Boolean(layerZeroNetwork?.lzEid && layerZeroNetwork?.usdeOftAddress);
+  const isLayerZeroReady = Boolean(
+    layerZeroNetwork?.lzEid && layerZeroNetwork?.usdeOftAddress?.toLowerCase() === USDeOFTAdapter.toLowerCase()
+  );
+
+  // Invalidate on every committed change, including a round trip back to
+  // the same route and a wallet changing while the fee RPC is pending.
+  useLayoutEffect(() => {
+    setQuoting(false);
+    return () => {
+      quote.current = null;
+    };
+  }, [
+    userAddress,
+    wallet.address,
+    wallet.chainId,
+    wallet.connector,
+    token,
+    tokenAddress,
+    stakingAddress,
+    parsedAmount,
+    stakeNetwork,
+    layerZeroNetwork?.chainId,
+    layerZeroNetwork?.usdeOftAddress,
+    layerZeroNetwork?.lzEid,
+    allowanceReady
+  ]);
   const shouldQuoteInternalAmount = isUsde && parsedAmount !== null && parsedAmount > 0n;
 
   const resetApproval = approveTx.resetTx;
   const resetStake = stakeTx.resetTx;
   const resetTransactions = useCallback(() => {
+    quote.current = null;
+    setQuoting(false);
     resetApproval();
     resetStake();
     pendingStake.current = null;
@@ -166,63 +196,104 @@ export const useStakeTransactions = ({
   const sendViaLayerZero = useCallback(
     async (amount: bigint) => {
       if (!ethereumClient || !layerZeroClient || !userAddress || !layerZeroNetwork) return;
-      if (!layerZeroNetwork.lzEid || !layerZeroNetwork.usdeOftAddress) return;
+      if (!layerZeroNetwork.lzEid || !layerZeroNetwork.usdeOftAddress || quote.current || !allowanceReady || amount !== parsedAmount)
+        return;
+      const attempt = {};
+      const connected = getAccount(config);
+      const current = () => {
+        const now = getAccount(config);
+        return (
+          quote.current === attempt &&
+          now.isConnected &&
+          now.chainId === layerZeroNetwork.chainId &&
+          now.address?.toLowerCase() === userAddress.toLowerCase() &&
+          now.connector === connected.connector
+        );
+      };
+      quote.current = attempt;
+      setQuoting(true);
+      try {
+        if (!current()) return;
 
-      const resolvedInternalAmount = await fetchInternalAmount(amount);
-      if (resolvedInternalAmount === null) return;
+        const resolvedInternalAmount = await fetchInternalAmount(amount);
+        if (resolvedInternalAmount === null || !current()) return;
 
-      const minInternalAmountLD = applyBps(resolvedInternalAmount, LAYERZERO_CONFIG.minInternalBps);
-      const hopSendParam = {
-        dstEid: layerZeroNetwork.lzEid,
-        to: addressToBytes32(userAddress),
-        amountLD: resolvedInternalAmount,
-        minAmountLD: minInternalAmountLD,
-        extraOptions: LAYERZERO_CONFIG.hopExtraOptions,
-        composeMsg: EMPTY_HEX,
-        oftCmd: LAYERZERO_CONFIG.hopOftCmd
-      } as const;
+        const minInternalAmountLD = applyBps(resolvedInternalAmount, LAYERZERO_CONFIG.minInternalBps);
+        const hopSendParam = {
+          dstEid: layerZeroNetwork.lzEid,
+          to: addressToBytes32(userAddress),
+          amountLD: resolvedInternalAmount,
+          minAmountLD: minInternalAmountLD,
+          extraOptions: LAYERZERO_CONFIG.hopExtraOptions,
+          composeMsg: EMPTY_HEX,
+          oftCmd: LAYERZERO_CONFIG.hopOftCmd
+        } as const;
 
-      const msgFeeEth = (await ethereumClient.readContract({
-        address: SUSDE_VAULT_COMPOSER,
-        abi: sUSDeVaultComposerConfig.abi,
-        functionName: 'quoteSend',
-        args: [SUSDE, StakedUSDeOFTAdapter as Address, amount, hopSendParam] as const
-      })) as { nativeFee: bigint; lzTokenFee: bigint };
+        const msgFeeEth = (await ethereumClient.readContract({
+          address: SUSDE_VAULT_COMPOSER,
+          abi: sUSDeVaultComposerConfig.abi,
+          functionName: 'quoteSend',
+          args: [SUSDE, StakedUSDeOFTAdapter as Address, amount, hopSendParam] as const
+        })) as { nativeFee: bigint; lzTokenFee: bigint };
 
-      const minMsgValue = msgFeeEth.nativeFee;
-      const composeMsg = encodeAbiParameters(LZ_COMPOSE_PARAMS, [hopSendParam, minMsgValue]);
-      const extraOptions = buildLayerZeroOptions(minMsgValue);
+        if (!current()) return;
+        const minMsgValue = msgFeeEth.nativeFee;
+        const composeMsg = encodeAbiParameters(LZ_COMPOSE_PARAMS, [hopSendParam, minMsgValue]);
+        const extraOptions = buildLayerZeroOptions(minMsgValue);
 
-      const sendParam = {
-        dstEid: LAYERZERO_CONFIG.dstEidEthereum,
-        to: addressToBytes32(SUSDE_VAULT_COMPOSER_ADDRESS),
-        amountLD: amount,
-        minAmountLD: amount,
-        extraOptions,
-        composeMsg,
-        oftCmd: EMPTY_HEX
-      } as const;
+        const sendParam = {
+          dstEid: LAYERZERO_CONFIG.dstEidEthereum,
+          to: addressToBytes32(SUSDE_VAULT_COMPOSER_ADDRESS),
+          amountLD: amount,
+          minAmountLD: amount,
+          extraOptions,
+          composeMsg,
+          oftCmd: EMPTY_HEX
+        } as const;
 
-      const msgFee = (await layerZeroClient.readContract({
-        address: USDeOFTAdapter,
-        abi: usdeOftConfig.abi,
-        functionName: 'quoteSend',
-        args: [sendParam, false] as const
-      })) as { nativeFee: bigint; lzTokenFee: bigint };
+        const msgFee = (await layerZeroClient.readContract({
+          address: USDeOFTAdapter,
+          abi: usdeOftConfig.abi,
+          functionName: 'quoteSend',
+          args: [sendParam, false] as const
+        })) as { nativeFee: bigint; lzTokenFee: bigint };
 
-      const sendArgs = [sendParam, { nativeFee: msgFee.nativeFee, lzTokenFee: msgFee.lzTokenFee }, userAddress] as const;
+        const sendArgs = [sendParam, { nativeFee: msgFee.nativeFee, lzTokenFee: msgFee.lzTokenFee }, userAddress] as const;
 
-      await stakeTx.sendTransaction({
-        chainId: layerZeroNetwork.chainId,
-        account: userAddress,
-        address: USDeOFTAdapter,
-        abi: usdeOftConfig.abi as Abi,
-        functionName: 'send',
-        args: sendArgs,
-        value: msgFee.nativeFee
-      } as unknown as Parameters<typeof stakeTx.sendTransaction>[0]);
+        if (!current()) return;
+        await stakeTx.sendTransaction({
+          chainId: layerZeroNetwork.chainId,
+          account: userAddress,
+          address: USDeOFTAdapter,
+          abi: usdeOftConfig.abi as Abi,
+          functionName: 'send',
+          args: sendArgs,
+          value: msgFee.nativeFee
+        } as unknown as Parameters<typeof stakeTx.sendTransaction>[0]);
+      } catch (error) {
+        if (current()) {
+          console.error('Failed to quote staking route', error);
+          dispatchError(intl.formatMessage({ id: 'app.tx.stakeFailedRetry', defaultMessage: 'Stake failed, please retry.' }));
+        }
+      } finally {
+        if (quote.current === attempt) {
+          quote.current = null;
+          setQuoting(false);
+        }
+      }
     },
-    [ethereumClient, fetchInternalAmount, layerZeroClient, layerZeroNetwork, stakeTx, userAddress]
+    [
+      allowanceReady,
+      config,
+      ethereumClient,
+      fetchInternalAmount,
+      intl,
+      layerZeroClient,
+      layerZeroNetwork,
+      parsedAmount,
+      stakeTx,
+      userAddress
+    ]
   );
 
   const submitStake = useCallback(
@@ -246,7 +317,7 @@ export const useStakeTransactions = ({
   );
 
   const handleStake = useCallback(async () => {
-    if (!userAddress || !parsedAmount || parsedAmount === 0n) return;
+    if (!userAddress || !parsedAmount || parsedAmount <= 0n || !allowanceReady) return;
     if (isLayerZeroUsde && !isLayerZeroReady) {
       setConfigMessageId('app.tx.layerZeroMissing');
       return;
@@ -255,7 +326,7 @@ export const useStakeTransactions = ({
     pendingStake.current = null;
     if (!isAllowanceSufficient) {
       if (!approvalKey) return;
-      pendingStake.current = { amount: parsedAmount, token, network: stakeNetwork, key: approvalKey };
+      pendingStake.current = { amount: parsedAmount, token, network: stakeNetwork, key: approvalKey, requestedAt: readGeneration };
       await approveTx.sendTransaction({
         chainId: 1,
         account: userAddress,
@@ -269,6 +340,8 @@ export const useStakeTransactions = ({
 
     await submitStake(parsedAmount);
   }, [
+    allowanceReady,
+    readGeneration,
     approveAbi,
     approveTx,
     approvalKey,
@@ -289,14 +362,12 @@ export const useStakeTransactions = ({
     if (prevApproveTxState.current !== approveTx.txState) {
       if (approveTx.txState === 'confirmed') {
         dispatchSuccess(intl.formatMessage({ id: 'app.tx.approvalConfirmed', defaultMessage: 'Approval confirmed' }));
-        const fresh = onApprovalConfirmed();
-        if (pendingStake.current) pendingStake.current.afterReceipt = fresh;
       } else if (approveTx.txState === 'error') {
         dispatchError(intl.formatMessage({ id: 'app.tx.approvalFailed', defaultMessage: 'Approval failed' }));
       }
       prevApproveTxState.current = approveTx.txState;
     }
-  }, [approveTx.txState, intl, onApprovalConfirmed]);
+  }, [approveTx.txState, intl]);
 
   useEffect(() => {
     const intent = pendingStake.current;
@@ -311,12 +382,13 @@ export const useStakeTransactions = ({
       pendingStake.current = null;
       return;
     }
-    if (intent.afterReceipt === undefined || readGeneration < intent.afterReceipt || !allowanceReady) return;
+    // QueryCache is the sole receipt-driven generation writer.
+    if (approveTx.txState !== 'confirmed' || readGeneration <= intent.requestedAt || !allowanceReady) return;
     if (!isAllowanceSufficient) {
       pendingStake.current = null;
       return;
     }
-    if (approveTx.txState === 'confirmed' && stakeTx.txState === 'idle') {
+    if (stakeTx.txState === 'idle') {
       // Consume before submission. A render or a delayed read cannot repeat it.
       pendingStake.current = null;
       void submitStake(intent.amount);
@@ -351,12 +423,13 @@ export const useStakeTransactions = ({
 
   const isTransactionInProgress = useMemo(() => {
     return (
+      quoting ||
       approveTx.txState === 'submitting' ||
       approveTx.txState === 'submitted' ||
       stakeTx.txState === 'submitting' ||
       stakeTx.txState === 'submitted'
     );
-  }, [approveTx.txState, stakeTx.txState]);
+  }, [approveTx.txState, stakeTx.txState, quoting]);
 
   const statusMessage = useMemo(() => {
     if (configMessageId)

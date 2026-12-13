@@ -4,7 +4,9 @@ import { IconButton, MenuItem, SelectChangeEvent, Tooltip, Typography } from '@m
 import ContentCopyIcon from '@mui/icons-material/ContentCopy';
 import React, { useMemo, useState, useEffect, useRef, useCallback } from 'react';
 import { useIntl } from 'react-intl';
-import { useAccount, useReadContract } from 'wagmi';
+import { useAccount, useConfig, useReadContract } from 'wagmi';
+import { getAccount } from 'wagmi/actions';
+import { useAllowanceCheck } from 'hooks/useAllowanceCheck';
 import { formatTokenBalance } from 'utils/formatters';
 
 import { useTheme } from '@mui/material/styles';
@@ -37,8 +39,9 @@ interface Props {
 const LockTab = (_props: Props) => {
   const theme = useTheme();
   const intl = useIntl();
-  const { address: userAddress } = useAccount();
-  const { config: chainConfig } = useConfigChainId();
+  const { address: userAddress, chainId: activeChain } = useAccount();
+  const config = useConfig();
+  const { config: chainConfig, chainId } = useConfigChainId();
   const { tokens, isLoading: isTokensLoading } = useLockTokenOptions();
   const { refetchBalances } = useBalanceRefresh();
 
@@ -65,6 +68,7 @@ const LockTab = (_props: Props) => {
   const { data: selectedBalance, refetch: refetchSelectedBalance } = useReadContract({
     abi: erc20Config.abi,
     address: selectedTokenAddress ?? undefined,
+    chainId,
     functionName: 'balanceOf',
     args: userAddress ? [userAddress] : undefined,
     query: {
@@ -83,28 +87,40 @@ const LockTab = (_props: Props) => {
     };
   }, [selectedToken?.cooldown, selectedToken?.symbol, selectedBalance, selectedTokenAddress, chainConfig.contracts.SENA]);
 
-  const { formattedAmount, activePercentage, parsedAmount, handleAmountChange, handlePercentClick, resetAmount } = useStakeAmount('');
+  const {
+    amountInput,
+    debouncedAmountInput,
+    formattedAmount,
+    activePercentage,
+    parsedAmount,
+    handleAmountChange,
+    handlePercentClick,
+    resetAmount
+  } = useStakeAmount('');
 
   const selectedBalanceDisplay = useMemo(() => formatTokenBalance(tokenMeta.balance), [tokenMeta.balance]);
 
-  const { data: allowance, refetch: refetchAllowance } = useReadContract({
-    abi: tokenMeta.approveAbi,
-    address: tokenMeta.tokenAddress,
-    functionName: 'allowance',
-    args: userAddress ? [userAddress, stakingAddress] : undefined,
-    query: {
-      enabled: !!userAddress && !!selectedTokenAddress
-    }
+  const {
+    allowanceChecking,
+    allowanceError,
+    isApproved: isAllowanceSufficient,
+    ready,
+    scopeKey,
+    readGeneration,
+    refetchAllowance
+  } = useAllowanceCheck({
+    owner: userAddress,
+    chainId,
+    token: selectedToken?.address,
+    spender: stakingAddress,
+    amount: parsedAmount,
+    input: amountInput,
+    settled: debouncedAmountInput
   });
-
   const approveTx = useWriteTransaction();
   const lockTx = useWriteTransaction();
-  const [pendingAmount, setPendingAmount] = useState<bigint | null>(null);
-
-  const isAllowanceSufficient = useMemo(() => {
-    if (!allowance || !parsedAmount) return false;
-    return allowance >= parsedAmount;
-  }, [allowance, parsedAmount]);
+  const pendingLock = useRef<{ key: string; amount: bigint; requestedAt: number } | null>(null);
+  const submitted = useRef<string | null>(null);
 
   const isAmountExceedsBalance = useMemo(() => {
     if (!parsedAmount) return false;
@@ -114,6 +130,9 @@ const LockTab = (_props: Props) => {
   // The button state is derived separately from its label so that translated copy
   // never has to be compared against English literals.
   const buttonState = useMemo(() => {
+    if (chainId !== activeChain && userAddress) return 'wrongChain' as const;
+    if (allowanceChecking) return 'checkingAllowance' as const;
+    if (allowanceError) return 'allowanceError' as const;
     if (!formattedAmount) return 'enterAmount' as const;
     if (isAmountExceedsBalance) return 'insufficientBalance' as const;
     if (!isAllowanceSufficient) {
@@ -124,10 +143,27 @@ const LockTab = (_props: Props) => {
     if (lockTx.txState === 'submitting' || lockTx.txState === 'submitted') return 'locking' as const;
     if (lockTx.txState === 'error') return 'retry' as const;
     return 'submit' as const;
-  }, [approveTx.txState, formattedAmount, isAllowanceSufficient, isAmountExceedsBalance, lockTx.txState]);
+  }, [
+    activeChain,
+    chainId,
+    userAddress,
+    allowanceChecking,
+    allowanceError,
+    approveTx.txState,
+    formattedAmount,
+    isAllowanceSufficient,
+    isAmountExceedsBalance,
+    lockTx.txState
+  ]);
 
   const buttonText = useMemo(() => {
     switch (buttonState) {
+      case 'wrongChain':
+        return intl.formatMessage({ id: 'app.stake.switchTo', defaultMessage: 'Switch to {network}' }, { network: 'Ethereum' });
+      case 'checkingAllowance':
+        return intl.formatMessage({ id: 'app.stake.checkingAllowance', defaultMessage: 'Checking allowance...' });
+      case 'allowanceError':
+        return intl.formatMessage({ id: 'common.retryAllowance', defaultMessage: 'Retry allowance check' });
       case 'enterAmount':
         return intl.formatMessage({ id: 'app.common.enterAmount', defaultMessage: 'Enter amount' });
       case 'insufficientBalance':
@@ -152,11 +188,15 @@ const LockTab = (_props: Props) => {
     if (!userAddress) return true;
     if (!selectedTokenAddress) return true;
     if (isTokensLoading) return true;
-    if (isAmountExceedsBalance) return true;
+    if (!selectedToken || (!ready && !allowanceError)) return true;
+    if (isAmountExceedsBalance && !allowanceError) return true;
     if (approveTx.txState === 'submitting' || approveTx.txState === 'submitted') return true;
     if (lockTx.txState === 'submitting' || lockTx.txState === 'submitted') return true;
     return false;
   }, [
+    selectedToken,
+    ready,
+    allowanceError,
     approveTx.txState,
     formattedAmount,
     isAmountExceedsBalance,
@@ -179,75 +219,152 @@ const LockTab = (_props: Props) => {
     return null;
   }, [approveTx.txState, intl, lockTx.txState]);
 
+  const sameAccount = useCallback(() => {
+    const latest = getAccount(config);
+    return latest.isConnected && latest.chainId === chainId && !!userAddress && latest.address?.toLowerCase() === userAddress.toLowerCase();
+  }, [config, chainId, userAddress]);
+
   const submitLock = useCallback(
     async (amount: bigint) => {
-      if (!selectedTokenAddress) return;
+      if (
+        !userAddress ||
+        !selectedToken ||
+        !sameAccount() ||
+        !ready ||
+        !isAllowanceSufficient ||
+        amount !== parsedAmount ||
+        amount > tokenMeta.balance
+      )
+        return;
+      submitted.current = scopeKey;
       await lockTx.sendTransaction({
+        account: userAddress,
+        chainId,
         abi: enaLpStakingConfig.abi,
         address: stakingAddress,
         functionName: 'stake',
-        args: [tokenMeta.tokenAddress, amount]
+        args: [selectedToken.address, amount]
       });
     },
-    [lockTx, selectedTokenAddress, stakingAddress, tokenMeta.tokenAddress]
+    [
+      userAddress,
+      selectedToken,
+      sameAccount,
+      ready,
+      isAllowanceSufficient,
+      parsedAmount,
+      tokenMeta.balance,
+      scopeKey,
+      lockTx,
+      chainId,
+      stakingAddress
+    ]
   );
 
   const handleLock = async () => {
-    if (!parsedAmount || !userAddress || !selectedTokenAddress) return;
-    setPendingAmount(parsedAmount);
-
+    if (allowanceError) {
+      refetchAllowance();
+      return;
+    }
+    if (isButtonDisabled || !ready || !parsedAmount || !userAddress || !selectedToken || !sameAccount()) return;
+    pendingLock.current = null;
     if (!isAllowanceSufficient) {
+      pendingLock.current = { amount: parsedAmount, key: scopeKey, requestedAt: readGeneration };
       await approveTx.sendTransaction({
+        account: userAddress,
+        chainId,
         abi: tokenMeta.approveAbi,
-        address: tokenMeta.tokenAddress,
+        address: selectedToken.address,
         functionName: 'approve',
         args: [stakingAddress, parsedAmount]
       });
       return;
     }
-
     await submitLock(parsedAmount);
   };
 
   useEffect(() => {
-    if (approveTx.txState === 'confirmed' && pendingAmount && isAllowanceSufficient && lockTx.txState === 'idle') {
-      submitLock(pendingAmount);
+    const intent = pendingLock.current;
+    if (!intent) return;
+    if (
+      intent.key !== scopeKey ||
+      amountInput !== debouncedAmountInput ||
+      activeChain !== chainId ||
+      isTokensLoading ||
+      !selectedToken ||
+      isAmountExceedsBalance ||
+      allowanceError ||
+      approveTx.txState === 'error'
+    ) {
+      pendingLock.current = null;
+      return;
     }
-  }, [approveTx.txState, isAllowanceSufficient, lockTx.txState, pendingAmount, submitLock]);
+    if (approveTx.txState !== 'confirmed' || readGeneration <= intent.requestedAt || !ready) return;
+    pendingLock.current = null;
+    if (isAllowanceSufficient && lockTx.txState === 'idle') void submitLock(intent.amount);
+  }, [
+    scopeKey,
+    amountInput,
+    debouncedAmountInput,
+    activeChain,
+    chainId,
+    isTokensLoading,
+    selectedToken,
+    isAmountExceedsBalance,
+    allowanceError,
+    approveTx.txState,
+    readGeneration,
+    ready,
+    isAllowanceSufficient,
+    lockTx.txState,
+    submitLock
+  ]);
 
   const prevApproveTxState = useRef(approveTx.txState);
   useEffect(() => {
     if (prevApproveTxState.current !== approveTx.txState) {
       if (approveTx.txState === 'confirmed') {
         dispatchSuccess(intl.formatMessage({ id: 'app.tx.approvalConfirmed', defaultMessage: 'Approval confirmed' }));
-        refetchAllowance();
       } else if (approveTx.txState === 'error') {
         dispatchError(intl.formatMessage({ id: 'app.tx.approvalFailed', defaultMessage: 'Approval failed' }));
       }
       prevApproveTxState.current = approveTx.txState;
     }
-  }, [approveTx.txState, intl, refetchAllowance]);
+  }, [approveTx.txState, intl]);
 
   const prevLockTxState = useRef(lockTx.txState);
   useEffect(() => {
     if (prevLockTxState.current !== lockTx.txState) {
       if (lockTx.txState === 'confirmed') {
-        dispatchSuccess(intl.formatMessage({ id: 'app.tx.lockConfirmed', defaultMessage: 'Lock confirmed' }));
-        setPendingAmount(null);
-        resetAmount();
-        refetchSelectedBalance();
-        refetchAllowance();
+        pendingLock.current = null;
+        if (submitted.current === scopeKey && amountInput === debouncedAmountInput && activeChain === chainId) {
+          dispatchSuccess(intl.formatMessage({ id: 'app.tx.lockConfirmed', defaultMessage: 'Lock confirmed' }));
+          resetAmount();
+          refetchSelectedBalance();
+        }
+        submitted.current = null;
         refetchBalances();
       } else if (lockTx.txState === 'error') {
         dispatchError(intl.formatMessage({ id: 'app.tx.lockFailed', defaultMessage: 'Lock failed' }));
       }
       prevLockTxState.current = lockTx.txState;
     }
-  }, [intl, lockTx.txState, resetAmount, refetchAllowance, refetchBalances, refetchSelectedBalance]);
+  }, [
+    intl,
+    lockTx.txState,
+    resetAmount,
+    scopeKey,
+    amountInput,
+    debouncedAmountInput,
+    activeChain,
+    chainId,
+    refetchBalances,
+    refetchSelectedBalance
+  ]);
 
   useEffect(() => {
     resetAmount();
-    setPendingAmount(null);
+    pendingLock.current = null;
   }, [resetAmount, tokenMeta.tokenAddress]);
 
   const isStatusError = approveTx.txState === 'error' || lockTx.txState === 'error';
@@ -326,10 +443,9 @@ const LockTab = (_props: Props) => {
             >
               {intl.formatMessage({ id: 'app.lock.heading', defaultMessage: 'Lock {symbol}' }, { symbol: tokenMeta.token })}
             </Typography>
-            <Typography
-              variant="body2"
-              sx={{ typography: 'overline', color: 'text.secondary', overflowWrap: 'anywhere' }}
-            >{intl.formatMessage({ id: 'app.lock.amountLabel', defaultMessage: 'Lock Amount:' })}</Typography>
+            <Typography variant="body2" sx={{ typography: 'overline', color: 'text.secondary', overflowWrap: 'anywhere' }}>
+              {intl.formatMessage({ id: 'app.lock.amountLabel', defaultMessage: 'Lock Amount:' })}
+            </Typography>
           </Box>
         </Box>
         <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
@@ -489,7 +605,8 @@ const LockTab = (_props: Props) => {
             gap: 0.5
           }}
         >
-          <Typography id="lock-balance-value"
+          <Typography
+            id="lock-balance-value"
             variant="h4"
             component="p"
             fontWeight="normal"

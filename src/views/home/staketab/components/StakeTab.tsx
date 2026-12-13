@@ -106,10 +106,9 @@ const StakeTab = ({ balances }: Props) => {
     approvalKey:
       approvalKey && activeChainId === requiredChainId && parsedAmount && parsedAmount <= effectiveBalance ? approvalKey : undefined,
     readGeneration,
-    allowanceReady: ready,
+    allowanceReady: ready && parsedAmount !== null && parsedAmount <= effectiveBalance,
     stakeNetwork,
     userAddress,
-    onApprovalConfirmed: refetchAllowance,
     onStakeConfirmed: handleStakeConfirmed
   });
 
