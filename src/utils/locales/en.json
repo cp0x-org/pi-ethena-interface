@@ -1,5 +1,6 @@
 {
   "common.retryAllowance": "Retry allowance check",
+  "common.retryBalance": "Retry balance check",
   "dashboard": "Dashboard",
   "default": "Default",
   "analytics": "Analytics",
