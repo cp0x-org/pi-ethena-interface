@@ -149,10 +149,10 @@ const LockTab = (_props: Props) => {
   // never has to be compared against English literals.
   const buttonState = useMemo(() => {
     if (chainId !== activeChain && userAddress) return 'wrongChain' as const;
+    if (balanceError) return 'balanceError' as const;
     if (allowanceChecking) return 'checkingAllowance' as const;
     if (allowanceError) return 'allowanceError' as const;
     if (!formattedAmount) return 'enterAmount' as const;
-    if (balanceError) return 'balanceError' as const;
     if (balanceBusy) return 'balanceLoading' as const;
     if (isAmountExceedsBalance) return 'insufficientBalance' as const;
     if (!isAllowanceSufficient) {
@@ -210,17 +210,16 @@ const LockTab = (_props: Props) => {
   }, [buttonState, intl, tokenMeta.token]);
 
   const isButtonDisabled = useMemo(() => {
-    if (!formattedAmount || !parsedAmount || parsedAmount === 0n) return true;
-    if (!userAddress) return true;
-    if (!selectedTokenAddress) return true;
-    if (isTokensLoading) return true;
-    if (!selectedToken || (!ready && !allowanceError)) return true;
-    if (!balanceReady && !balanceError && !allowanceError) return true;
-    if (isAmountExceedsBalance && !allowanceError) return true;
+    if (!userAddress || !selectedTokenAddress || !selectedToken || isTokensLoading || activeChain !== chainId) return true;
+    if (balanceError) return false;
+    if (!formattedAmount || !parsedAmount || parsedAmount <= 0n) return true;
+    if (!allowanceError && (!ready || !balanceReady || isAmountExceedsBalance)) return true;
     if (approveTx.txState === 'submitting' || approveTx.txState === 'submitted') return true;
     if (lockTx.txState === 'submitting' || lockTx.txState === 'submitted') return true;
     return false;
   }, [
+    activeChain,
+    chainId,
     selectedToken,
     balanceReady,
     balanceError,
@@ -293,12 +292,12 @@ const LockTab = (_props: Props) => {
   );
 
   const handleLock = async () => {
-    if (allowanceError) {
-      refetchAllowance();
-      return;
-    }
     if (balanceError) {
       void balanceRead.refetch();
+      return;
+    }
+    if (allowanceError) {
+      refetchAllowance();
       return;
     }
     if (isButtonDisabled || !balanceReady || !ready || !parsedAmount || !userAddress || !selectedToken || !sameAccount()) return;
@@ -555,6 +554,7 @@ const LockTab = (_props: Props) => {
           <Button
             variant="outlined"
             size="small"
+            disabled={!balanceReady}
             onClick={() => handlePercentClick(25, tokenMeta.balance)}
             aria-pressed={activePercentage === 25}
             aria-label={intl.formatMessage(
@@ -568,6 +568,7 @@ const LockTab = (_props: Props) => {
           <Button
             variant="outlined"
             size="small"
+            disabled={!balanceReady}
             onClick={() => handlePercentClick(50, tokenMeta.balance)}
             aria-pressed={activePercentage === 50}
             aria-label={intl.formatMessage(
@@ -581,6 +582,7 @@ const LockTab = (_props: Props) => {
           <Button
             variant="outlined"
             size="small"
+            disabled={!balanceReady}
             onClick={() => handlePercentClick(75, tokenMeta.balance)}
             aria-pressed={activePercentage === 75}
             aria-label={intl.formatMessage(
@@ -594,6 +596,7 @@ const LockTab = (_props: Props) => {
           <Button
             variant="outlined"
             size="small"
+            disabled={!balanceReady}
             onClick={() => handlePercentClick(100, tokenMeta.balance)}
             aria-pressed={activePercentage === 100}
             aria-label={intl.formatMessage(

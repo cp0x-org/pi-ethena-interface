@@ -28,6 +28,11 @@ the form, wallet, token, balance eligibility or network abandons that quote.
 Read the connected account again immediately before the wallet request.
 Changing back cannot revive a superseded quote.
 
+On the lock form a failed balance read is recoverable even with an empty
+or zero draft and while allowance eligibility is unknown. Retry only the
+balance for this account and token. Percentage presets require a current
+balance. A missing, paused or placeholder balance cannot overwrite a draft.
+
 Test with a return to the previous input, a clear, zero allowance, a missing
 quote, a changed account or network and another spender. No test signs a
 transaction.
