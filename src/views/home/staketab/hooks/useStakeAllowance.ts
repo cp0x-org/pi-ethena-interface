@@ -9,6 +9,7 @@ interface UseStakeAllowanceParams {
   debouncedAmountInput: string;
   parsedAmount: bigint | null;
   isApprovalRequired?: boolean;
+  requiredChainId: number;
 }
 
 export const useStakeAllowance = ({
@@ -17,13 +18,14 @@ export const useStakeAllowance = ({
   amountInput,
   debouncedAmountInput,
   parsedAmount,
+  requiredChainId,
   isApprovalRequired = true
 }: UseStakeAllowanceParams) => {
   const check = useAllowanceCheck({
     owner: userAddress,
     token: tokenMeta.tokenAddress,
     spender: tokenMeta.stakingAddress,
-    chainId: isApprovalRequired ? 1 : undefined,
+    chainId: requiredChainId,
     input: amountInput,
     settled: debouncedAmountInput,
     amount: parsedAmount,

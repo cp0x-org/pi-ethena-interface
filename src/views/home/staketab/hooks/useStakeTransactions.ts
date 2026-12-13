@@ -57,7 +57,9 @@ interface UseStakeTransactionsParams {
   approvalKey?: string;
   stakeNetwork: StakeNetwork;
   userAddress?: Address;
-  onApprovalConfirmed?: () => void;
+  readGeneration: number;
+  allowanceReady: boolean;
+  onApprovalConfirmed: () => number;
   onStakeConfirmed?: () => void;
 }
 
@@ -75,6 +77,7 @@ interface UseStakeTransactionsResult {
 type PendingStake = {
   amount: bigint;
   key: string;
+  afterReceipt?: number;
   token: StakeTokenSymbol;
   network: StakeNetwork;
 };
@@ -84,6 +87,8 @@ export const useStakeTransactions = ({
   parsedAmount,
   isAllowanceSufficient,
   approvalKey,
+  readGeneration,
+  allowanceReady,
   stakeNetwork,
   userAddress,
   onApprovalConfirmed,
@@ -208,6 +213,8 @@ export const useStakeTransactions = ({
       const sendArgs = [sendParam, { nativeFee: msgFee.nativeFee, lzTokenFee: msgFee.lzTokenFee }, userAddress] as const;
 
       await stakeTx.sendTransaction({
+        chainId: layerZeroNetwork.chainId,
+        account: userAddress,
         address: USDeOFTAdapter,
         abi: usdeOftConfig.abi as Abi,
         functionName: 'send',
@@ -227,6 +234,8 @@ export const useStakeTransactions = ({
       }
 
       await stakeTx.sendTransaction({
+        chainId: 1,
+        account: userAddress,
         address: stakingAddress as Address,
         abi: stakeAbi,
         functionName: 'deposit',
@@ -248,6 +257,8 @@ export const useStakeTransactions = ({
       if (!approvalKey) return;
       pendingStake.current = { amount: parsedAmount, token, network: stakeNetwork, key: approvalKey };
       await approveTx.sendTransaction({
+        chainId: 1,
+        account: userAddress,
         abi: approveAbi,
         address: tokenAddress as Address,
         functionName: 'approve',
@@ -278,7 +289,8 @@ export const useStakeTransactions = ({
     if (prevApproveTxState.current !== approveTx.txState) {
       if (approveTx.txState === 'confirmed') {
         dispatchSuccess(intl.formatMessage({ id: 'app.tx.approvalConfirmed', defaultMessage: 'Approval confirmed' }));
-        onApprovalConfirmed?.();
+        const fresh = onApprovalConfirmed();
+        if (pendingStake.current) pendingStake.current.afterReceipt = fresh;
       } else if (approveTx.txState === 'error') {
         dispatchError(intl.formatMessage({ id: 'app.tx.approvalFailed', defaultMessage: 'Approval failed' }));
       }
@@ -299,12 +311,28 @@ export const useStakeTransactions = ({
       pendingStake.current = null;
       return;
     }
-    if (approveTx.txState === 'confirmed' && isAllowanceSufficient && stakeTx.txState === 'idle') {
+    if (intent.afterReceipt === undefined || readGeneration < intent.afterReceipt || !allowanceReady) return;
+    if (!isAllowanceSufficient) {
+      pendingStake.current = null;
+      return;
+    }
+    if (approveTx.txState === 'confirmed' && stakeTx.txState === 'idle') {
       // Consume before submission. A render or a delayed read cannot repeat it.
       pendingStake.current = null;
       void submitStake(intent.amount);
     }
-  }, [approvalKey, approveTx.txState, isAllowanceSufficient, parsedAmount, stakeNetwork, submitStake, stakeTx.txState, token]);
+  }, [
+    approvalKey,
+    readGeneration,
+    allowanceReady,
+    approveTx.txState,
+    isAllowanceSufficient,
+    parsedAmount,
+    stakeNetwork,
+    submitStake,
+    stakeTx.txState,
+    token
+  ]);
 
   const prevStakeTxState = useRef(stakeTx.txState);
   useEffect(() => {

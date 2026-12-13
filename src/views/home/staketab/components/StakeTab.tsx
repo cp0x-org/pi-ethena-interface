@@ -3,7 +3,7 @@ import Button from '@mui/material/Button';
 import { MenuItem, SelectChangeEvent, Typography } from '@mui/material';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useIntl } from 'react-intl';
-import { useAccount, useChainId, useReadContract } from 'wagmi';
+import { useAccount, useReadContract } from 'wagmi';
 
 import { useTheme } from '@mui/material/styles';
 import { CustomInput } from 'components/CustomInput';
@@ -28,8 +28,7 @@ const ETHEREUM_CHAIN_ID = 1;
 const StakeTab = ({ balances }: Props) => {
   const theme = useTheme();
   const intl = useIntl();
-  const { address: userAddress } = useAccount();
-  const activeChainId = useChainId();
+  const { address: userAddress, chainId: activeChainId } = useAccount();
   const { refetchBalances } = useBalanceRefresh();
   const activeStakeNetworks = useMemo(() => getActiveStakeNetworks(), []);
   const [stakeNetwork, setStakeNetwork] = useState<StakeNetwork>(() => activeStakeNetworks[0]?.key ?? 'avalanche');
@@ -71,14 +70,17 @@ const StakeTab = ({ balances }: Props) => {
     resetAmount
   } = useStakeAmount('');
 
-  const { allowanceChecking, allowanceError, ready, approvalKey, isAllowanceSufficient, refetchAllowance } = useStakeAllowance({
-    tokenMeta,
-    userAddress,
-    amountInput,
-    debouncedAmountInput,
-    parsedAmount,
-    isApprovalRequired: !(tokenMeta.token === 'USDE' && stakeNetwork !== 'ethereum')
-  });
+  const requiredChainId = isLayerZeroUsde ? (activeStakeNetwork?.chainId ?? 0) : ETHEREUM_CHAIN_ID;
+  const { allowanceChecking, allowanceError, ready, approvalKey, isAllowanceSufficient, refetchAllowance, readGeneration } =
+    useStakeAllowance({
+      requiredChainId,
+      tokenMeta,
+      userAddress,
+      amountInput,
+      debouncedAmountInput,
+      parsedAmount,
+      isApprovalRequired: !(tokenMeta.token === 'USDE' && stakeNetwork !== 'ethereum')
+    });
 
   const handleStakeConfirmed = useCallback(() => {
     resetAmount();
@@ -101,7 +103,10 @@ const StakeTab = ({ balances }: Props) => {
     tokenMeta,
     parsedAmount,
     isAllowanceSufficient,
-    approvalKey: approvalKey && activeChainId === ETHEREUM_CHAIN_ID ? approvalKey : undefined,
+    approvalKey:
+      approvalKey && activeChainId === requiredChainId && parsedAmount && parsedAmount <= effectiveBalance ? approvalKey : undefined,
+    readGeneration,
+    allowanceReady: ready,
     stakeNetwork,
     userAddress,
     onApprovalConfirmed: refetchAllowance,
@@ -120,12 +125,6 @@ const StakeTab = ({ balances }: Props) => {
     if (internalAmount === null) return '--';
     return formatTokenBalance(internalAmount);
   }, [internalAmount, isInternalAmountLoading, parsedAmount, tokenMeta.token]);
-
-  const requiredChainId = useMemo(() => {
-    if (tokenMeta.token === 'ENA') return ETHEREUM_CHAIN_ID;
-    if (stakeNetwork === 'ethereum') return ETHEREUM_CHAIN_ID;
-    return activeStakeNetwork?.chainId ?? null;
-  }, [activeStakeNetwork?.chainId, stakeNetwork, tokenMeta.token]);
 
   const requiredNetworkLabel = useMemo(() => {
     if (tokenMeta.token === 'ENA' || stakeNetwork === 'ethereum') return 'Ethereum';
@@ -204,10 +203,20 @@ const StakeTab = ({ balances }: Props) => {
     if (!formattedAmount || !parsedAmount || parsedAmount === 0n) return true;
     if (!userAddress) return true;
     if (allowanceChecking) return true;
-    if (isAmountExceedsBalance) return true;
     if (isTransactionInProgress) return true;
+    if (allowanceError) return false;
+    if (isAmountExceedsBalance) return true;
     return false;
-  }, [allowanceChecking, formattedAmount, isAmountExceedsBalance, isNetworkMismatch, isTransactionInProgress, parsedAmount, userAddress]);
+  }, [
+    allowanceChecking,
+    allowanceError,
+    formattedAmount,
+    isAmountExceedsBalance,
+    isNetworkMismatch,
+    isTransactionInProgress,
+    parsedAmount,
+    userAddress
+  ]);
 
   const networkStatusMessage = useMemo(() => {
     if (!isNetworkMismatch) return null;
@@ -302,10 +311,9 @@ const StakeTab = ({ balances }: Props) => {
             >
               {intl.formatMessage({ id: 'app.stake.heading', defaultMessage: 'Stake' })}
             </Typography>
-            <Typography
-              variant="body2"
-              sx={{ typography: 'overline', color: 'text.secondary', overflowWrap: 'anywhere' }}
-            >{intl.formatMessage({ id: 'app.stake.amountLabel', defaultMessage: 'Stake Amount:' })}</Typography>
+            <Typography variant="body2" sx={{ typography: 'overline', color: 'text.secondary', overflowWrap: 'anywhere' }}>
+              {intl.formatMessage({ id: 'app.stake.amountLabel', defaultMessage: 'Stake Amount:' })}
+            </Typography>
           </Box>
           <Box sx={{ display: 'none' }} />
         </Box>
@@ -478,7 +486,8 @@ const StakeTab = ({ balances }: Props) => {
             gap: 0.5
           }}
         >
-          <Typography id="stake-balance-value"
+          <Typography
+            id="stake-balance-value"
             variant="h4"
             component="p"
             fontWeight="normal"
