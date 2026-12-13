@@ -64,7 +64,7 @@ export default function MainLayout() {
     }
 
     event.preventDefault();
-    navigate('/');
+    navigate('/', { replace: isHomeCurrent && location.search === '' && location.hash === '' });
   };
 
   useEffect(() => {
