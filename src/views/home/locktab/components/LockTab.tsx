@@ -265,6 +265,7 @@ const LockTab = (_props: Props) => {
       role={isStatusError ? 'alert' : 'status'}
       variant="body2"
       color="text.secondary"
+      sx={{ color: isStatusError ? 'error.main' : 'text.secondary', overflowWrap: 'anywhere' }}
     >
       {statusMessage ?? ''}
     </Typography>
@@ -307,45 +308,31 @@ const LockTab = (_props: Props) => {
   };
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, padding: 0 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <Box
         sx={{
           display: 'flex',
           flexDirection: 'column',
-          gap: 1,
-          padding: '20px',
-          bgcolor: theme.palette.background.default,
-          borderBottomLeftRadius: '12px',
-          borderBottomRightRadius: '12px'
+          gap: 1.5
         }}
       >
-        <Box
-          sx={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            width: '100%',
-            height: '80px',
-            alignItems: 'center',
-            marginBottom: '20px',
-            marginTop: '15px'
-          }}
-        >
-          <Box
-            sx={{
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              height: '100%',
-              width: '100%'
-            }}
-          >
-            <Typography variant="body2" color="text.main" fontWeight="bold">
+        <Box sx={{ minWidth: 0 }}>
+          <Box sx={{ display: 'grid', gap: 0.5 }}>
+            <Typography
+              variant="body2"
+              color="text.main"
+              fontWeight="bold"
+              sx={{ typography: 'h3', color: theme.palette.text.primary, minWidth: 0, overflowWrap: 'anywhere' }}
+            >
               {intl.formatMessage({ id: 'app.lock.heading', defaultMessage: 'Lock {symbol}' }, { symbol: tokenMeta.token })}
             </Typography>
-            <Typography variant="body2">{intl.formatMessage({ id: 'app.lock.amountLabel', defaultMessage: 'Lock Amount:' })}</Typography>
+            <Typography
+              variant="body2"
+              sx={{ typography: 'overline', color: 'text.secondary', overflowWrap: 'anywhere' }}
+            >{intl.formatMessage({ id: 'app.lock.amountLabel', defaultMessage: 'Lock Amount:' })}</Typography>
           </Box>
         </Box>
-        <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
           <CustomInput
             autoFocus
             type="text"
@@ -362,7 +349,7 @@ const LockTab = (_props: Props) => {
               'aria-describedby': describedBy('lock-balance-value', 'lock-cooldown-info', 'lock-status'),
               'aria-invalid': isAmountExceedsBalance || undefined
             }}
-            sx={{ flex: 1 }}
+            sx={{ flex: '1 1 15rem' }}
           />
           <Box component="span" id="lock-token-label" sx={visuallyHidden}>
             {intl.formatMessage({ id: 'app.lock.tokenLabel', defaultMessage: 'Token to lock' })}
@@ -376,6 +363,7 @@ const LockTab = (_props: Props) => {
             variant="outlined"
             displayEmpty
             renderValue={renderTokenValue}
+            sx={{ flex: '1 1 12rem' }}
             disabled={tokens.length === 0 || isTokensLoading}
           >
             {isTokensLoading ? (
@@ -398,6 +386,7 @@ const LockTab = (_props: Props) => {
               onClick={handleCopyAddress}
               disabled={!selectedTokenAddress}
               size="small"
+              sx={{ flexShrink: 0 }}
               aria-label={intl.formatMessage(
                 { id: 'app.common.copyAddress', defaultMessage: 'Copy {symbol} contract address' },
                 { symbol: selectedToken?.symbol ?? 'token' }
@@ -419,11 +408,7 @@ const LockTab = (_props: Props) => {
             { id: 'app.common.presetAmount', defaultMessage: 'Preset {symbol} amount' },
             { symbol: tokenMeta.token }
           )}
-          sx={{
-            display: 'flex',
-            gap: 1,
-            mb: 2
-          }}
+          sx={{ display: 'flex', gap: 1 }}
         >
           <Button
             variant="outlined"
@@ -434,11 +419,7 @@ const LockTab = (_props: Props) => {
               { id: 'app.common.percentOfBalance', defaultMessage: '{percent}% of available {symbol} balance' },
               { percent: 25, symbol: tokenMeta.token }
             )}
-            sx={{
-              flex: 1,
-              bgcolor: activePercentage === 25 ? theme.palette.secondary.main : 'transparent',
-              color: activePercentage === 25 ? theme.palette.background.paper : 'inherit'
-            }}
+            sx={{ flex: 1, minWidth: 0, px: 1, overflowWrap: 'anywhere' }}
           >
             25%
           </Button>
@@ -451,11 +432,7 @@ const LockTab = (_props: Props) => {
               { id: 'app.common.percentOfBalance', defaultMessage: '{percent}% of available {symbol} balance' },
               { percent: 50, symbol: tokenMeta.token }
             )}
-            sx={{
-              flex: 1,
-              bgcolor: activePercentage === 50 ? theme.palette.secondary.main : 'transparent',
-              color: activePercentage === 50 ? theme.palette.background.paper : 'inherit'
-            }}
+            sx={{ flex: 1, minWidth: 0, px: 1, overflowWrap: 'anywhere' }}
           >
             50%
           </Button>
@@ -468,11 +445,7 @@ const LockTab = (_props: Props) => {
               { id: 'app.common.percentOfBalance', defaultMessage: '{percent}% of available {symbol} balance' },
               { percent: 75, symbol: tokenMeta.token }
             )}
-            sx={{
-              flex: 1,
-              bgcolor: activePercentage === 75 ? theme.palette.secondary.main : 'transparent',
-              color: activePercentage === 75 ? theme.palette.background.paper : 'inherit'
-            }}
+            sx={{ flex: 1, minWidth: 0, px: 1, overflowWrap: 'anywhere' }}
           >
             75%
           </Button>
@@ -485,11 +458,7 @@ const LockTab = (_props: Props) => {
               { id: 'app.common.maxOfBalance', defaultMessage: 'Max available {symbol} balance' },
               { symbol: tokenMeta.token }
             )}
-            sx={{
-              flex: 1,
-              bgcolor: activePercentage === 100 ? theme.palette.secondary.main : 'transparent',
-              color: activePercentage === 100 ? theme.palette.background.paper : 'inherit'
-            }}
+            sx={{ flex: 1, minWidth: 0, px: 1, overflowWrap: 'anywhere' }}
           >
             {intl.formatMessage({ id: 'app.common.max', defaultMessage: 'Max' })}
           </Button>
@@ -498,14 +467,13 @@ const LockTab = (_props: Props) => {
 
       <Box
         sx={{
-          width: '100%',
-          padding: '25px 20px',
-          border: '1px solid',
-          borderTop: 'none',
-          borderBottomLeftRadius: '12px',
-          borderBottomRightRadius: '12px',
-          borderColor: theme.palette.grey[800],
-          mt: '-25px'
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 1.5,
+          p: { xs: 1.5, sm: 2 },
+          borderRadius: 'var(--r-control)',
+          bgcolor: 'var(--surface3)',
+          overflowWrap: 'anywhere'
         }}
       >
         <Typography id="lock-cooldown-info" variant="body2" color="text.secondary">
@@ -518,19 +486,21 @@ const LockTab = (_props: Props) => {
           sx={{
             display: 'flex',
             flexDirection: 'column',
-            justifyContent: 'space-between',
-            width: '100%',
-            backgroundColor: theme.palette.background.paper,
-            margin: '10px 0'
+            gap: 0.5
           }}
         >
-          <Typography id="lock-balance-value" variant="h4" component="p" fontWeight="normal">
+          <Typography id="lock-balance-value"
+            variant="h4"
+            component="p"
+            fontWeight="normal"
+            sx={{ typography: 'body2', color: 'text.secondary' }}
+          >
             {intl.formatMessage(
               { id: 'app.common.balance', defaultMessage: 'Balance: {amount} {symbol}' },
               { amount: selectedBalanceDisplay, symbol: tokenMeta.token }
             )}
           </Typography>
-          <Box sx={{ flex: 1 }}>{renderStatus()}</Box>
+          <Box sx={{ minWidth: 0 }}>{renderStatus()}</Box>
         </Box>
         <Box
           sx={{
@@ -542,6 +512,7 @@ const LockTab = (_props: Props) => {
           <Button
             variant="contained"
             fullWidth
+            sx={{ minWidth: 0, overflowWrap: 'anywhere' }}
             onClick={handleLock}
             disabled={isButtonDisabled}
             aria-label={submitAccessibleName}

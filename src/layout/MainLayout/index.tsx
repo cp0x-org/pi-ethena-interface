@@ -1,99 +1,70 @@
-import { useEffect } from 'react';
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { useEffect, useLayoutEffect, useRef, type MouseEvent } from 'react';
+import { Outlet, useHref, useLocation, useNavigate } from 'react-router-dom';
+import { useIntl } from 'react-intl';
+import { AppShell } from '@cp0x/pi-ui';
 
-// material-ui
-import { styled, useTheme } from '@mui/material/styles';
-import useMediaQuery from '@mui/material/useMediaQuery';
-import AppBar from '@mui/material/AppBar';
 import Container from '@mui/material/Container';
-import Toolbar from '@mui/material/Toolbar';
-import Box from '@mui/material/Box';
+import { useTheme } from '@mui/material/styles';
+import useMediaQuery from '@mui/material/useMediaQuery';
 
-// project imports
-import Footer from './Footer';
-import Header from './Header';
-import MainContentStyled from './MainContentStyled';
+import { donate, footerLinks, socials } from './Footer';
+import { menuItems } from 'menu-items';
+import ConnectButtonCustom from 'components/ConnectButtonCustom';
+import LanguageSwitcher from 'components/LanguageSwitcher';
 import Loader from 'ui-component/Loader';
-import Breadcrumbs from 'ui-component/extended/Breadcrumbs';
-
-import { MenuOrientation, ThemeMode } from 'config';
 import useConfig from 'hooks/useConfig';
 import { handlerDrawerOpen, useGetMenuMaster } from 'api/menu';
-import Tabs from '@mui/material/Tabs';
-import Tab, { TabProps } from '@mui/material/Tab';
-import MainCard from '../../ui-component/cards/MainCard';
+import './MainLayout.css';
 
-// ==============================|| MAIN LAYOUT ||============================== //
-
-// icon tab style
-const AntTabs = styled(Tabs)(({ theme }) => ({
-  background: theme.palette.mode === ThemeMode.DARK ? theme.palette.dark[800] : theme.palette.primary.light,
-  width: 'fit-content',
-  borderBottom: 'none', // убираем бордер
-  '& .MuiTabs-flexContainer': {
-    border: '1px solid',
-    borderRadius: '12px',
-    borderColor: '#3F3F3F',
-    height: '61px'
-  },
-  '& .MuiTabs-scroller': {
-    borderBottom: 'none'
-  },
-  borderRadius: '12px',
-  boxShadow: 'none',
-  '& .MuiTabs-indicator': {
-    backgroundColor: theme.palette.secondary.main,
-    height: 0 // скрываем индикатор активного таба
-  }
-}));
-
-// style constant
-const AntTab = styled((props: TabProps) => <Tab disableRipple {...props} />)(({ theme }) => ({
-  textTransform: 'none',
-  minWidth: 0,
-  fontWeight: theme.typography.fontWeightRegular,
-  fontFamily: 'Roboto, -apple-system, BlinkMacSystemFont, "Segoe UI", "Helvetica Neue", Arial, sans-serif',
-  // fontWeight: 500, // Medium
-  fontSize: '16px',
-  color: theme.palette.grey[100],
-  '&.MuiTab-root': {
-    borderRight: '1px solid #3F3F3F',
-    borderColor: '#3F3F3F',
-    minWidth: '125px'
-  },
-  '&:hover': {
-    color: theme.palette.grey[500],
-    opacity: 1
-  },
-  '&.Mui-selected': {
-    color: theme.palette.background.default,
-    backgroundColor: theme.palette.secondary.main,
-    fontWeight: theme.typography.fontWeightMedium
-  },
-  '&.Mui-focusVisible': {
-    backgroundColor: theme.palette.secondary.main
-  }
-}));
 export default function MainLayout() {
   const theme = useTheme();
+  const intl = useIntl();
   const downMD = useMediaQuery(theme.breakpoints.down('md'));
-
-  const { borderRadius, container, miniDrawer, menuOrientation } = useConfig();
-  const { menuMaster, menuMasterLoading } = useGetMenuMaster();
-  const drawerOpen = menuMaster?.isDashboardDrawerOpened;
-
-  const tabs = [
-    { label: 'Dashboard', path: 'dashboard', iconPosition: 'top' },
-    { label: 'Earn', path: 'earn', iconPosition: 'top' },
-    { label: 'Borrow', path: 'borrow', iconPosition: 'top' }
-  ];
-
+  const { miniDrawer } = useConfig();
+  const { menuMasterLoading } = useGetMenuMaster();
+  const shellRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
+  const homeHref = useHref('/');
   const location = useLocation();
-  const currentTabIndex = tabs.findIndex((tab) => location.pathname.includes(tab.path));
+  // `/` redirects to `/stake`, so both paths render the page Home points at.
+  const isHomeCurrent = location.pathname === '/' || location.pathname.startsWith('/stake');
 
-  const handleChange = (event: React.SyntheticEvent, newValue: number) => {
-    navigate(`/${tabs[newValue].path}`);
+  const nav = menuItems.map(({ titleId, title, href }) => ({
+    label: intl.formatMessage({ id: titleId, defaultMessage: title }),
+    href: href === '/' ? homeHref : href,
+    active: href === '/' && isHomeCurrent,
+    newTab: /^https?:/.test(href)
+  }));
+  const localizedFooterLinks = footerLinks.map(({ href, label, labelId }) => ({
+    href,
+    label: labelId === undefined ? label : intl.formatMessage({ id: labelId, defaultMessage: label }),
+    newTab: /^https?:/.test(href)
+  }));
+  const socialLinks = socials.map(({ labelId, label, ...social }) => ({
+    ...social,
+    label: intl.formatMessage({ id: labelId, defaultMessage: label })
+  }));
+
+  const handleShellClick = (event: MouseEvent<HTMLDivElement>) => {
+    if (!(event.target instanceof Element)) return;
+    const link = event.target.closest<HTMLAnchorElement>('a[href]');
+    const header = link?.closest('header');
+    if (!link || header?.parentElement?.parentElement !== event.currentTarget) return;
+
+    if (
+      link.getAttribute('href') !== homeHref ||
+      event.defaultPrevented ||
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      event.altKey
+    ) {
+      return;
+    }
+
+    event.preventDefault();
+    navigate('/', { replace: isHomeCurrent && location.search === '' && location.hash === '' });
   };
 
   useEffect(() => {
@@ -104,64 +75,57 @@ export default function MainLayout() {
     downMD && handlerDrawerOpen(false);
   }, [downMD]);
 
-  const isHorizontal = menuOrientation === MenuOrientation.HORIZONTAL && !downMD;
+  useLayoutEffect(() => {
+    if (menuMasterLoading) return;
+    const header = shellRef.current?.querySelector<HTMLElement>(':scope > div > header');
+    if (!header) return;
+
+    const rootStyle = document.documentElement.style;
+    const updateHeaderHeight = () => rootStyle.setProperty('--app-header-h', `${header.offsetHeight}px`);
+    updateHeaderHeight();
+
+    const resizeObserver = new ResizeObserver(updateHeaderHeight);
+    resizeObserver.observe(header, { box: 'border-box' });
+
+    return () => {
+      resizeObserver.disconnect();
+      rootStyle.removeProperty('--app-header-h');
+    };
+  }, [menuMasterLoading]);
 
   if (menuMasterLoading) return <Loader />;
 
   return (
-    <Box sx={{ display: 'flex' }}>
-      {/* header */}
-      <AppBar enableColorOnDark position="fixed" color="inherit" elevation={0} sx={{ bgcolor: 'background.default' }}>
-        <Toolbar sx={{ p: isHorizontal ? 1.25 : 2 }}>
-          <Header />
-        </Toolbar>
-      </AppBar>
-
-      {/* main content */}
-      <MainContentStyled {...{ borderRadius, menuOrientation, open: drawerOpen, marginTop: 80 }}>
-        <Container
-          component="main"
-          maxWidth={'lg'}
-          sx={{
-            ...(!container && { px: { xs: 0 } }),
-            minHeight: 'calc(100vh - 228px)',
-            display: 'flex',
-            flexDirection: 'column'
-          }}
-        >
-          {/* breadcrumb */}
-          <Breadcrumbs />
-          {/*<Outlet />*/}
-
-          {/*<MainCard>*/}
-          <MainCard>
-            {/*<AntTabs value={currentTabIndex} onChange={handleChange} centered>*/}
-            {/*  {tabs.map((tab, index) => (*/}
-            {/*    <AntTab*/}
-            {/*      wrapped={true}*/}
-            {/*      key={tab.path}*/}
-            {/*      label={tab.label}*/}
-            {/*      onClick={() => {*/}
-            {/*        const tabPath = `/${tab.path}`;*/}
-            {/*        // клик на активный таб*/}
-            {/*        if (currentTabIndex === index) {*/}
-            {/*          navigate(tabPath, { replace: true, state: { refresh: Date.now() } });*/}
-            {/*        } else {*/}
-            {/*          navigate(tabPath);*/}
-            {/*        }*/}
-            {/*      }}*/}
-            {/*    />*/}
-            {/*  ))}*/}
-            {/*</AntTabs>*/}
-            <Box sx={{ pt: 3 }}>
-              <Outlet />
-            </Box>
-          </MainCard>
-          {/*</MainCard>*/}
+    <div ref={shellRef} className="ethena-shell" onClick={handleShellClick}>
+      <AppShell
+        product="Ethena"
+        homeHref={homeHref}
+        nav={nav}
+        labels={{
+          menu: intl.formatMessage({ id: 'site.openMenu', defaultMessage: 'Open site menu' }),
+          closeMenu: intl.formatMessage({ id: 'site.closeMenu', defaultMessage: 'Close site menu' }),
+          nav: intl.formatMessage({ id: 'site.linksLabel', defaultMessage: 'cp0x site links' }),
+          copied: intl.formatMessage({ id: 'common.copied', defaultMessage: 'Copied' }),
+          copyFailed: intl.formatMessage({ id: 'common.addressCopyFailed', defaultMessage: 'Failed to copy address' }),
+          copyAddress: (label) =>
+            intl.formatMessage({ id: 'common.copyLabelAddress', defaultMessage: 'Copy {label} address' }, { label }),
+          newTab: (label) =>
+            intl.formatMessage({ id: 'app.nav.newTab', defaultMessage: '{label} (opens in a new tab)' }, { label })
+        }}
+        actions={
+          <>
+            <LanguageSwitcher />
+            <ConnectButtonCustom chainStatus="icon" />
+          </>
+        }
+        donate={donate}
+        socials={socialLinks}
+        footerLinks={localizedFooterLinks}
+      >
+        <Container data-ui="page" id="main-content" maxWidth="lg" sx={{ pt: 2, pb: 4 }}>
+          <Outlet />
         </Container>
-        {/* footer */}
-        <Footer />
-      </MainContentStyled>
-    </Box>
+      </AppShell>
+    </div>
   );
 }

@@ -1,11 +1,9 @@
-import { NavItemType } from 'types';
-
-// ==============================|| MENU ITEMS ||============================== //
-
-// The current interface uses custom header links instead of navigation-driven menus,
-// so we export an empty menu configuration to avoid unused menu definitions.
-const menuItems: { items: NavItemType[] } = {
-  items: []
-};
-
-export default menuItems;
+export const menuItems = [
+  { titleId: 'app.nav.home', title: 'Home', href: '/' },
+  {
+    titleId: 'app.nav.permissionlessInterfaces',
+    title: 'Permissionless Interfaces',
+    href: 'https://pi.cp0x.com'
+  },
+  { titleId: 'app.nav.referrals', title: 'cp0x Referrals', href: 'https://cp0x.com' }
+];

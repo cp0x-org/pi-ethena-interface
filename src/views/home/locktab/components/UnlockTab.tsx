@@ -152,6 +152,7 @@ const UnlockTab = (_props: Props) => {
       role={isStatusError ? 'alert' : 'status'}
       variant="body2"
       color="text.secondary"
+      sx={{ color: isStatusError ? 'error.main' : 'text.secondary', overflowWrap: 'anywhere' }}
     >
       {statusMessage ?? ''}
     </Typography>
@@ -203,47 +204,30 @@ const UnlockTab = (_props: Props) => {
   }, [intl, refetchAll, resetAmount, unlockTx.txState, refetchBalances]);
 
   return (
-    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2, padding: 0 }}>
+    <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
       <Box
         sx={{
           display: 'flex',
           flexDirection: 'column',
-          gap: 1,
-          padding: '20px',
-          bgcolor: theme.palette.background.default,
-          borderBottomLeftRadius: '12px',
-          borderBottomRightRadius: '12px'
+          gap: 1.5
         }}
       >
-        <Box
-          sx={{
-            display: 'flex',
-            justifyContent: 'space-between',
-            width: '100%',
-            height: '80px',
-            alignItems: 'center',
-            marginBottom: '20px',
-            marginTop: '15px'
-          }}
-        >
-          <Box
-            sx={{
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'space-between',
-              height: '100%',
-              width: '100%'
-            }}
-          >
-            <Typography variant="body2" color="text.main" fontWeight="bold">
+        <Box sx={{ minWidth: 0 }}>
+          <Box sx={{ display: 'grid', gap: 0.5 }}>
+            <Typography
+              variant="body2"
+              color="text.main"
+              fontWeight="bold"
+              sx={{ typography: 'h3', color: theme.palette.text.primary, minWidth: 0, overflowWrap: 'anywhere' }}
+            >
               {intl.formatMessage({ id: 'app.unlock.heading', defaultMessage: 'Unlock {symbol}' }, { symbol: tokenLabel })}
             </Typography>
-            <Typography variant="body2">
+            <Typography variant="body2" sx={{ typography: 'overline', color: 'text.secondary', overflowWrap: 'anywhere' }}>
               {intl.formatMessage({ id: 'app.unlock.cooldownShares', defaultMessage: 'Cooldown shares:' })}
             </Typography>
           </Box>
         </Box>
-        <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+        <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1, alignItems: 'center' }}>
           <CustomInput
             autoFocus
             type="text"
@@ -260,7 +244,7 @@ const UnlockTab = (_props: Props) => {
               'aria-describedby': 'unlock-staked-value unlock-status',
               'aria-invalid': isAmountExceedsStaked || isAmountExceedsLimit || undefined
             }}
-            sx={{ flex: 1 }}
+            sx={{ flex: '1 1 15rem' }}
           />
           <Box component="span" id="unlock-token-label" sx={visuallyHidden}>
             {intl.formatMessage({ id: 'app.unlock.tokenLabel', defaultMessage: 'Token to unlock' })}
@@ -274,6 +258,7 @@ const UnlockTab = (_props: Props) => {
             variant="outlined"
             displayEmpty
             renderValue={renderTokenValue}
+            sx={{ flex: '1 1 12rem' }}
             disabled={tokens.length === 0 || isTokensLoading}
           >
             {isTokensLoading ? (
@@ -296,6 +281,7 @@ const UnlockTab = (_props: Props) => {
               onClick={handleCopyAddress}
               disabled={!selectedTokenAddress}
               size="small"
+              sx={{ flexShrink: 0 }}
               aria-label={intl.formatMessage(
                 { id: 'app.common.copyAddress', defaultMessage: 'Copy {symbol} contract address' },
                 { symbol: tokenLabel }
@@ -317,11 +303,7 @@ const UnlockTab = (_props: Props) => {
             { id: 'app.common.presetAmount', defaultMessage: 'Preset {symbol} amount' },
             { symbol: tokenLabel }
           )}
-          sx={{
-            display: 'flex',
-            gap: 1,
-            mb: 2
-          }}
+          sx={{ display: 'flex', gap: 1 }}
         >
           <Button
             variant="outlined"
@@ -332,11 +314,7 @@ const UnlockTab = (_props: Props) => {
               { id: 'app.unlock.percentOfStaked', defaultMessage: '{percent}% of staked {symbol}' },
               { percent: 25, symbol: tokenLabel }
             )}
-            sx={{
-              flex: 1,
-              bgcolor: activePercentage === 25 ? theme.palette.secondary.main : 'transparent',
-              color: activePercentage === 25 ? theme.palette.background.paper : 'inherit'
-            }}
+            sx={{ flex: 1, minWidth: 0, px: 1, overflowWrap: 'anywhere' }}
           >
             25%
           </Button>
@@ -349,11 +327,7 @@ const UnlockTab = (_props: Props) => {
               { id: 'app.unlock.percentOfStaked', defaultMessage: '{percent}% of staked {symbol}' },
               { percent: 50, symbol: tokenLabel }
             )}
-            sx={{
-              flex: 1,
-              bgcolor: activePercentage === 50 ? theme.palette.secondary.main : 'transparent',
-              color: activePercentage === 50 ? theme.palette.background.paper : 'inherit'
-            }}
+            sx={{ flex: 1, minWidth: 0, px: 1, overflowWrap: 'anywhere' }}
           >
             50%
           </Button>
@@ -366,11 +340,7 @@ const UnlockTab = (_props: Props) => {
               { id: 'app.unlock.percentOfStaked', defaultMessage: '{percent}% of staked {symbol}' },
               { percent: 75, symbol: tokenLabel }
             )}
-            sx={{
-              flex: 1,
-              bgcolor: activePercentage === 75 ? theme.palette.secondary.main : 'transparent',
-              color: activePercentage === 75 ? theme.palette.background.paper : 'inherit'
-            }}
+            sx={{ flex: 1, minWidth: 0, px: 1, overflowWrap: 'anywhere' }}
           >
             75%
           </Button>
@@ -380,11 +350,7 @@ const UnlockTab = (_props: Props) => {
             onClick={() => handlePercentClick(100, stakedAmount)}
             aria-pressed={activePercentage === 100}
             aria-label={intl.formatMessage({ id: 'app.unlock.maxStaked', defaultMessage: 'Max staked {symbol}' }, { symbol: tokenLabel })}
-            sx={{
-              flex: 1,
-              bgcolor: activePercentage === 100 ? theme.palette.secondary.main : 'transparent',
-              color: activePercentage === 100 ? theme.palette.background.paper : 'inherit'
-            }}
+            sx={{ flex: 1, minWidth: 0, px: 1, overflowWrap: 'anywhere' }}
           >
             {intl.formatMessage({ id: 'app.common.max', defaultMessage: 'Max' })}
           </Button>
@@ -393,33 +359,34 @@ const UnlockTab = (_props: Props) => {
 
       <Box
         sx={{
-          width: '100%',
-          padding: '25px 20px',
-          border: '1px solid',
-          borderTop: 'none',
-          borderBottomLeftRadius: '12px',
-          borderBottomRightRadius: '12px',
-          borderColor: theme.palette.grey[800],
-          mt: '-25px'
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 1.5,
+          p: { xs: 1.5, sm: 2 },
+          borderRadius: 'var(--r-control)',
+          bgcolor: 'var(--surface3)',
+          overflowWrap: 'anywhere'
         }}
       >
         <Box
           sx={{
             display: 'flex',
             flexDirection: 'column',
-            justifyContent: 'space-between',
-            width: '100%',
-            backgroundColor: theme.palette.background.paper,
-            margin: '10px 0'
+            gap: 0.5
           }}
         >
-          <Typography id="unlock-staked-value" variant="h4" component="p" fontWeight="normal">
+          <Typography id="unlock-staked-value"
+            variant="h4"
+            component="p"
+            fontWeight="normal"
+            sx={{ typography: 'body2', color: 'text.secondary' }}
+          >
             {intl.formatMessage(
               { id: 'app.unlock.staked', defaultMessage: 'Staked: {amount} {symbol}' },
               { amount: stakedDisplay, symbol: tokenLabel }
             )}
           </Typography>
-          <Box sx={{ flex: 1 }}>{renderStatus()}</Box>
+          <Box sx={{ minWidth: 0 }}>{renderStatus()}</Box>
         </Box>
 
         <Box
@@ -432,6 +399,7 @@ const UnlockTab = (_props: Props) => {
           <Button
             variant="contained"
             fullWidth
+            sx={{ minWidth: 0, overflowWrap: 'anywhere' }}
             onClick={handleUnlock}
             disabled={isButtonDisabled}
             aria-label={submitAccessibleName}
