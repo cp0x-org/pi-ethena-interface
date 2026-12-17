@@ -1,5 +1,4 @@
 export const menuItems = [
-  { titleId: 'app.nav.home', title: 'Home', href: '/' },
   {
     titleId: 'app.nav.permissionlessInterfaces',
     title: 'Permissionless Interfaces',
