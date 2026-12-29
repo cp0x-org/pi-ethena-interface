@@ -2,13 +2,15 @@ import { useEffect, useLayoutEffect, useRef, type MouseEvent } from 'react';
 import { Outlet, useHref, useLocation, useNavigate } from 'react-router-dom';
 import { useIntl } from 'react-intl';
 import { AppShell } from '@cp0x/pi-ui';
+// The top menu of cp0x.com, the same in every cp0x interface: registers <cp0x-site-menu>.
+import '@cp0x/site-menu';
+import type {} from '@cp0x/site-menu/react';
 
 import Container from '@mui/material/Container';
 import { useTheme } from '@mui/material/styles';
 import useMediaQuery from '@mui/material/useMediaQuery';
 
 import { donate, footerLinks, socials } from './Footer';
-import { menuItems } from 'menu-items';
 import ConnectButtonCustom from 'components/ConnectButtonCustom';
 import LanguageSwitcher from 'components/LanguageSwitcher';
 import Loader from 'ui-component/Loader';
@@ -29,12 +31,6 @@ export default function MainLayout() {
   // `/` redirects to `/stake`, so both paths render the page Home points at.
   const isHomeCurrent = location.pathname === '/' || location.pathname.startsWith('/stake');
 
-  const nav = menuItems.map(({ titleId, title, href }) => ({
-    label: intl.formatMessage({ id: titleId, defaultMessage: title }),
-    href: href === '/' ? homeHref : href,
-    active: href === '/' && isHomeCurrent,
-    newTab: /^https?:/.test(href)
-  }));
   const localizedFooterLinks = footerLinks.map(({ href, label, labelId }) => ({
     href,
     label: labelId === undefined ? label : intl.formatMessage({ id: labelId, defaultMessage: label }),
@@ -100,7 +96,8 @@ export default function MainLayout() {
       <AppShell
         product="Ethena"
         homeHref={homeHref}
-        nav={nav}
+        // The short header of the site menu: cp0x, Permissionless Interfaces and More.
+        menu={<cp0x-site-menu locale={intl.locale} compact />}
         labels={{
           menu: intl.formatMessage({ id: 'site.openMenu', defaultMessage: 'Open site menu' }),
           closeMenu: intl.formatMessage({ id: 'site.closeMenu', defaultMessage: 'Close site menu' }),

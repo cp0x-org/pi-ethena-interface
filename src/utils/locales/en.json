@@ -203,8 +203,6 @@
   "app.nav.main": "Main",
   "app.nav.mobile": "Mobile",
   "app.nav.home": "Home",
-  "app.nav.permissionlessInterfaces": "Permissionless Interfaces",
-  "app.nav.referrals": "cp0x Referrals",
   "app.nav.menu": "Menu",
   "app.nav.openMenu": "Open navigation menu",
   "app.nav.closeMenu": "Close navigation menu",

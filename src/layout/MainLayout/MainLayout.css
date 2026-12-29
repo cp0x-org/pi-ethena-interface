@@ -9,22 +9,11 @@ html {
   background: var(--bg);
 }
 
-.ethena-shell > div > header nav a {
-  border-radius: var(--r-chip);
-}
-
-.ethena-shell > div > header > nav a {
-  padding: 4px 8px;
-}
-
-.ethena-shell > div > header nav a:hover {
-  color: var(--ink2);
-  background: var(--menu-hover);
-}
-
 @media (max-width: 899px) {
   .ethena-shell > div > header {
     flex-wrap: wrap;
+    /* a row that holds only the site menu's burger stays at the right edge */
+    justify-content: flex-end;
     height: auto;
     min-height: 64px;
     padding-block: 8px;

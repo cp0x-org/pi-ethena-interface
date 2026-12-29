@@ -207,8 +207,6 @@
   "app.nav.main": "主导航",
   "app.nav.mobile": "移动端导航",
   "app.nav.home": "首页",
-  "app.nav.permissionlessInterfaces": "无许可界面",
-  "app.nav.referrals": "cp0x 推荐计划",
   "app.nav.menu": "菜单",
   "app.nav.openMenu": "打开导航菜单",
   "app.nav.closeMenu": "关闭导航菜单",
